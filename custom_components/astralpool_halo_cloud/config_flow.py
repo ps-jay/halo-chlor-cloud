@@ -11,9 +11,9 @@ Normal setup path:
    - Cloud credentials stored — BLE never needed again
    - User confirms the HA device name and optional area before entry creation
 
-A manual credential step still exists in code as a fallback/debug path for cases
-where credentials are already known, but it is intentionally hidden from the
-normal user flow because most users cannot obtain the cloud password directly.
+Manual credential entry is offered on the first screen for owners who already
+have their cloud credentials (serial number, username and generated password),
+for example because firmware 2.7+ blocks third-party BLE pairing.
 """
 
 from __future__ import annotations
@@ -221,12 +221,33 @@ class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, str] | None = None
     ) -> FlowResult:
-        """Start the normal user flow with BLE discovery.
+        """Choose between BLE pairing (default) and manual credential entry.
 
-        Manual credential entry remains available as a hidden fallback/debug
-        step, but is not exposed in the standard onboarding flow.
+        Manual credentials are needed when the chlorinator firmware requires
+        server-mediated pairing (Play Integrity / App Attest), which
+        third-party clients cannot perform. In that case the credentials must
+        be obtained out-of-band from a successful pairing via the official app.
         """
-        return await self.async_step_ble_discovery()
+        if user_input is not None:
+            if user_input.get("setup_method") == "manual":
+                return await self.async_step_manual()
+            return await self.async_step_ble_discovery()
+
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("setup_method", default="ble"): selector(
+                        {
+                            "select": {
+                                "options": ["ble", "manual"],
+                                "translation_key": "setup_method",
+                            }
+                        }
+                    ),
+                }
+            ),
+        )
 
     async def async_step_ble_discovery(
         self, user_input: dict[str, Any] | None = None

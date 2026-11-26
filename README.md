@@ -332,6 +332,36 @@ The cloud allows one concurrent connection per chlorinator. If the official app 
 
 Credit to [@davidbell81](https://github.com/davidbell81) for the original manual-credential work this section is based on.
 
+### On-demand connection
+
+By default the integration holds one cloud session open permanently. The cloud allows only one session per chlorinator, so when both Home Assistant and the official app are connected, one of the two sessions is dropped.
+
+**On-demand mode** avoids this. Home Assistant connects only when it has something to do, then releases the chlorinator so the vendor app can use it.
+
+Enable it under **Settings → Devices & Services → AstralPool Halo Cloud → Configure**:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| Connection mode | Persistent | `On demand` connects only to send a command or refresh state. Changing this reloads the integration. |
+| Idle time before disconnecting | 60 s | How long the session lingers after its last use, so a burst of commands shares one session. Sessions are never closed in under 30 s. |
+| Refresh interval | 30 min | How often a short session is opened to refresh state. `0` disables scheduled refreshes. |
+| Default pause length | 15 min | Used by the Pause cloud connection button. |
+
+How it behaves:
+
+- Selects, numbers, buttons and services open a session when used, wait for fresh state so setpoint writes see current values, send the command, and release the chlorinator after the idle time.
+- Control entities stay available while no session is open; only an explicit pause makes them unavailable.
+- If the chlorinator is busy (for example the vendor app is connected), a command retries a few times and then fails with a clear error instead of fighting the app. Authentication and rate-limit errors fail immediately without retrying.
+- State is refreshed at startup, then on the refresh interval and whenever a command runs. Changes made from the vendor app or the controller's own panel appear at the next refresh. `homeassistant.update_entity` on any Halo entity forces a refresh.
+- The background reconnect loop, cooldown ladder and "cloud unreachable" notification are not used in this mode.
+
+Caveats:
+
+- This mode is new and has not been verified against a real chlorinator. The coordinator documents that the relay penalises reconnect churn after *server-initiated* disconnects; whether frequent *client-initiated* disconnects have the same effect is not established. If you see `chlorinator_unavailable` after enabling it, raise the idle time or the refresh interval.
+- Each command pays for a connection handshake, typically a few seconds on top of the first-data wait.
+- The acid reservoir estimate relies on periodic reads while connected. It will track dosing less closely at a long refresh interval.
+- Binary sensors and diagnostics that report the connection state will show it as disconnected most of the time.
+
 ## Installation
 
 ### Prerequisites

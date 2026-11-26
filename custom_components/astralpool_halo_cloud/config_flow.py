@@ -27,6 +27,7 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.selector import selector
 
@@ -46,11 +47,19 @@ from .pychlorinator_cloud.websocket_client import HaloWebSocketClient
 
 from .const import (
     CONF_AREA_ID,
+    CONF_CONNECTION_MODE,
+    CONF_CONNECTION_PAUSE_MINUTES,
     CONF_DEVICE_NAME,
+    CONF_IDLE_DISCONNECT_SECONDS,
     CONF_PASSWORD,
+    CONF_POLL_INTERVAL_MINUTES,
     CONF_POST_PAIR_CLOUD_SETTLE_UNTIL,
     CONF_SERIAL_NUMBER,
     CONF_USERNAME,
+    CONNECTION_MODES,
+    DEFAULT_CONNECTION_MODE,
+    DEFAULT_IDLE_DISCONNECT_SECONDS,
+    DEFAULT_POLL_INTERVAL_MINUTES,
     DOMAIN,
     POST_PAIR_CLOUD_SETTLE_SECONDS,
     default_device_name,
@@ -87,6 +96,14 @@ class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._password: str | None = None
         self._device_name: str | None = None
         self._area_id: str | None = None
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(
+        config_entry: config_entries.ConfigEntry,
+    ) -> "AstralPoolHaloCloudOptionsFlow":
+        """Return the options flow handler."""
+        return AstralPoolHaloCloudOptionsFlow()
 
     # =================================================================
     # Path 1: BLE Discovery
@@ -544,3 +561,77 @@ class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         during the first cloud connection.
         """
         return self._serial_from_discovery_info(self._discovery_info)
+
+
+def _number(minimum: int, maximum: int, step: int, unit: str) -> Any:
+    return selector(
+        {
+            "number": {
+                "min": minimum,
+                "max": maximum,
+                "step": step,
+                "unit_of_measurement": unit,
+                "mode": "box",
+            }
+        }
+    )
+
+
+class AstralPoolHaloCloudOptionsFlow(config_entries.OptionsFlow):
+    """Connection options for AstralPool Halo Cloud."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Edit how the integration holds the cloud session."""
+        options = self.config_entry.options
+
+        if user_input is not None:
+            return self.async_create_entry(
+                data={
+                    **options,
+                    CONF_CONNECTION_MODE: user_input[CONF_CONNECTION_MODE],
+                    CONF_IDLE_DISCONNECT_SECONDS: int(
+                        user_input[CONF_IDLE_DISCONNECT_SECONDS]
+                    ),
+                    CONF_POLL_INTERVAL_MINUTES: int(user_input[CONF_POLL_INTERVAL_MINUTES]),
+                    CONF_CONNECTION_PAUSE_MINUTES: int(
+                        user_input[CONF_CONNECTION_PAUSE_MINUTES]
+                    ),
+                }
+            )
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_CONNECTION_MODE,
+                        default=options.get(CONF_CONNECTION_MODE, DEFAULT_CONNECTION_MODE),
+                    ): selector(
+                        {
+                            "select": {
+                                "options": CONNECTION_MODES,
+                                "translation_key": "connection_mode",
+                            }
+                        }
+                    ),
+                    vol.Required(
+                        CONF_IDLE_DISCONNECT_SECONDS,
+                        default=options.get(
+                            CONF_IDLE_DISCONNECT_SECONDS, DEFAULT_IDLE_DISCONNECT_SECONDS
+                        ),
+                    ): _number(30, 900, 10, "s"),
+                    vol.Required(
+                        CONF_POLL_INTERVAL_MINUTES,
+                        default=options.get(
+                            CONF_POLL_INTERVAL_MINUTES, DEFAULT_POLL_INTERVAL_MINUTES
+                        ),
+                    ): _number(0, 1440, 5, "min"),
+                    vol.Required(
+                        CONF_CONNECTION_PAUSE_MINUTES,
+                        default=options.get(CONF_CONNECTION_PAUSE_MINUTES, 15),
+                    ): _number(0, 240, 5, "min"),
+                }
+            ),
+        )

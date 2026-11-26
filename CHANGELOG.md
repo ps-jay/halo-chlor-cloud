@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- On-demand connection mode (Configure → Connection mode). The integration connects to the cloud only to send a command or run a scheduled refresh, then releases the chlorinator after a configurable idle time, so the vendor app is no longer locked out. New options: idle disconnect time and refresh interval; the pause length is now editable too. Persistent mode remains the default and is unchanged.
+- Manual credential entry is offered on the first config-flow screen, for firmware 2.7+ where BLE onboarding is blocked, with README steps for extracting the credentials from the official Android app. Based on davidbell81's work in #2.
+
+### Changed
+
+- Entity commands and services now go through `coordinator.async_session()`, which is a connected-check in persistent mode and opens a session in on-demand mode.
+
 ## [0.3.0-beta.3] - 2026-07-10
 
 ### Fixed

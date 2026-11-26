@@ -7,18 +7,24 @@ import datetime
 import enum
 import logging
 import random
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .pychlorinator_cloud.exceptions import (
     SignallingAuthenticationError,
     SignallingBusyError,
+    SignallingDosProtectionError,
+    SignallingRateLimitedError,
     SignallingUnavailableError,
 )
 from .pychlorinator_cloud.websocket_client import (
@@ -28,11 +34,18 @@ from .pychlorinator_cloud.websocket_client import (
 )
 
 from .const import (
+    CONF_CONNECTION_MODE,
     CONF_CONNECTION_PAUSE_MINUTES,
+    CONF_IDLE_DISCONNECT_SECONDS,
     CONF_PASSWORD,
+    CONF_POLL_INTERVAL_MINUTES,
     CONF_POST_PAIR_CLOUD_SETTLE_UNTIL,
     CONF_SERIAL_NUMBER,
     CONF_USERNAME,
+    CONNECTION_MODE_ON_DEMAND,
+    DEFAULT_CONNECTION_MODE,
+    DEFAULT_IDLE_DISCONNECT_SECONDS,
+    DEFAULT_POLL_INTERVAL_MINUTES,
     DOMAIN,
 )
 
@@ -72,6 +85,20 @@ _SHORT_SESSION_CIRCUIT_BREAKER_BACKOFF = 300
 # calibrated by a follow-up soak.
 _HEALTHY_SESSION_SECONDS = 240
 _DISCONNECT_COOLDOWN_LADDER = (15, 60, 180, 600, 900)
+
+# On-demand mode tunables.
+#
+# The relay is documented above as penalising connection churn. On-demand
+# mode therefore never closes a session younger than _ON_DEMAND_MIN_SESSION_
+# SECONDS, so a quick toggle still produces a session longer than the
+# "penalty spiral" sessions (<~12s) seen in the soak tests. Whether a polite
+# client-initiated disconnect counts toward that penalty is not established;
+# if you see chlorinator_unavailable after enabling this mode, raise the idle
+# timeout or poll interval.
+_ON_DEMAND_MIN_SESSION_SECONDS = 30
+_ON_DEMAND_CONNECT_ATTEMPTS = 3
+_ON_DEMAND_CONNECT_RETRY_DELAY = 4
+_ON_DEMAND_READY_TIMEOUT = 10
 
 
 class ConnectionState(enum.Enum):
@@ -118,6 +145,16 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         self._short_session_disconnects: list[datetime.datetime] = []
         self._consecutive_disconnects: int = 0
         self._connection_state: ConnectionState = ConnectionState.IDLE
+        # On-demand mode state (unused in persistent mode).
+        self._active_sessions = 0
+        self._idle_handle: asyncio.TimerHandle | None = None
+        self._intentional_disconnect = False
+        self._session_started_monotonic: float | None = None
+        if self.is_on_demand:
+            poll_minutes = self.poll_interval_minutes
+            self.update_interval = (
+                datetime.timedelta(minutes=poll_minutes) if poll_minutes > 0 else None
+            )
         # Lazy import keeps the coordinator module importable without HA storage
         # stubs (the shape-check tests import this module without HA installed).
         from .acid import AcidReservoirTracker
@@ -324,6 +361,22 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
                 self.async_set_updated_data(self.client.data)
                 return
 
+            # On-demand mode: our own idle disconnect is not a failure, and
+            # a server-side drop needs no reconnect (nothing is waiting for
+            # the session). Skip the cooldown ladder, circuit breaker and
+            # "cloud unreachable" notification, which exist to stop a
+            # persistent client from churning the relay.
+            if self._intentional_disconnect:
+                self._connection_state = ConnectionState.IDLE
+                self.async_set_updated_data(self.client.data)
+                return
+            if self.is_on_demand:
+                _LOGGER.info("Cloud WebSocket closed by the server (on-demand mode)")
+                self._cancel_idle_timer()
+                self._connection_state = ConnectionState.DISCONNECTED
+                self.async_set_updated_data(self.client.data)
+                return
+
             self._connection_state = ConnectionState.DISCONNECTED
             self.client._quiet_reconnect = True
             # Escalating cooldown: a one-off kick recovers fast, repeated kicks
@@ -368,6 +421,196 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
     def connection_state_label(self) -> str:
         """Return a human-readable connection state label."""
         return self._connection_state.value
+
+    @property
+    def connection_mode(self) -> str:
+        """Return the configured connection mode."""
+        return str(self._entry.options.get(CONF_CONNECTION_MODE, DEFAULT_CONNECTION_MODE))
+
+    @property
+    def is_on_demand(self) -> bool:
+        """Return whether the cloud session is opened only when needed."""
+        return self.connection_mode == CONNECTION_MODE_ON_DEMAND
+
+    @property
+    def idle_disconnect_seconds(self) -> int:
+        """Return how long an on-demand session lingers after its last use."""
+        return max(
+            _ON_DEMAND_MIN_SESSION_SECONDS,
+            int(
+                self._entry.options.get(
+                    CONF_IDLE_DISCONNECT_SECONDS, DEFAULT_IDLE_DISCONNECT_SECONDS
+                )
+            ),
+        )
+
+    @property
+    def poll_interval_minutes(self) -> int:
+        """Return the on-demand background refresh interval (0 disables it)."""
+        return max(
+            0,
+            int(
+                self._entry.options.get(
+                    CONF_POLL_INTERVAL_MINUTES, DEFAULT_POLL_INTERVAL_MINUTES
+                )
+            ),
+        )
+
+    @property
+    def controls_available(self) -> bool:
+        """Return whether control entities can currently act.
+
+        Persistent mode needs a live session. On-demand mode opens one when a
+        command arrives, so controls stay available unless explicitly paused.
+        """
+        if self.is_on_demand:
+            return not self.is_connection_paused
+        return self.client.data.connected
+
+    @asynccontextmanager
+    async def async_session(
+        self, *, linger: float | None = None
+    ) -> AsyncIterator[HaloWebSocketClient]:
+        """Yield a connected client, opening a cloud session first if needed.
+
+        Persistent mode requires the always-on session to be up and fails
+        fast otherwise. On-demand mode connects when no session is open and
+        keeps it for ``linger`` seconds (default: the configured idle
+        timeout) after the last user, so a burst of commands shares one
+        session. A session is never closed before it is
+        ``_ON_DEMAND_MIN_SESSION_SECONDS`` old.
+        """
+        if not self.is_on_demand:
+            if not self.client.data.connected:
+                raise HomeAssistantError("Chlorinator cloud is not connected")
+            yield self.client
+            return
+
+        self._cancel_idle_timer()
+        self._active_sessions += 1
+        try:
+            await self._async_ensure_session()
+            yield self.client
+        finally:
+            self._active_sessions -= 1
+            if self._active_sessions == 0:
+                self._schedule_idle_disconnect(linger)
+
+    async def _async_ensure_session(self) -> None:
+        """Open a cloud session for on-demand use if none is open."""
+        if self.is_connection_paused:
+            raise HomeAssistantError(
+                "Cloud connection is paused; resume it before sending commands"
+            )
+
+        async with self._connect_lock:
+            if self.client.data.connected:
+                return
+
+            for attempt in range(_ON_DEMAND_CONNECT_ATTEMPTS):
+                if attempt:
+                    await asyncio.sleep(_ON_DEMAND_CONNECT_RETRY_DELAY)
+                started = datetime.datetime.now(datetime.timezone.utc)
+                self._connection_state = ConnectionState.CONNECTING
+                try:
+                    await self.client.connect()
+                except asyncio.CancelledError:
+                    raise
+                except (SignallingBusyError, SignallingUnavailableError):
+                    continue
+                except SignallingAuthenticationError as err:
+                    self._connection_state = ConnectionState.DISCONNECTED
+                    raise HomeAssistantError(
+                        f"Cloud authentication failed: {err}"
+                    ) from err
+                except (SignallingRateLimitedError, SignallingDosProtectionError) as err:
+                    # Do not retry: hammering a rate-limited relay makes it worse.
+                    self._connection_state = ConnectionState.DISCONNECTED
+                    raise HomeAssistantError(
+                        f"Cloud relay refused the connection ({type(err).__name__}): {err}"
+                    ) from err
+                except Exception as err:
+                    self._connection_state = ConnectionState.DISCONNECTED
+                    raise HomeAssistantError(
+                        f"Could not connect to the chlorinator cloud: {err}"
+                    ) from err
+
+                self._connection_state = ConnectionState.CONNECTED
+                self._session_started_monotonic = time.monotonic()
+                self._last_connection_issue = None
+                self._dismiss_cloud_unstable_notification()
+                _LOGGER.info("Chlorinator cloud connected (on-demand)")
+                await self._async_wait_for_first_data(started)
+                return
+
+            self._connection_state = ConnectionState.DISCONNECTED
+            raise HomeAssistantError(
+                "Chlorinator is busy or unavailable. If the vendor app is "
+                "connected, close it and try again."
+            )
+
+    async def _async_wait_for_first_data(self, started: datetime.datetime) -> None:
+        """Wait briefly for fresh state so writes see current setpoints."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _ON_DEMAND_READY_TIMEOUT
+        while loop.time() < deadline and self.client.data.connected:
+            last_update = self.client.data.last_update
+            if last_update is not None and last_update >= started:
+                return
+            await asyncio.sleep(0.25)
+        _LOGGER.debug("On-demand session: no fresh data within %ss", _ON_DEMAND_READY_TIMEOUT)
+
+    @callback
+    def _cancel_idle_timer(self) -> None:
+        """Cancel a pending idle disconnect."""
+        if self._idle_handle is not None:
+            self._idle_handle.cancel()
+            self._idle_handle = None
+
+    @callback
+    def _schedule_idle_disconnect(self, linger: float | None = None) -> None:
+        """Release the controller once the session has been idle long enough."""
+        self._cancel_idle_timer()
+        if self._shutdown_event.is_set() or not self.client.data.connected:
+            return
+        delay = float(self.idle_disconnect_seconds if linger is None else linger)
+        if self._session_started_monotonic is not None:
+            age = time.monotonic() - self._session_started_monotonic
+            delay = max(delay, _ON_DEMAND_MIN_SESSION_SECONDS - age)
+        self._idle_handle = self.hass.loop.call_later(max(0.0, delay), self._fire_idle_disconnect)
+
+    @callback
+    def _fire_idle_disconnect(self) -> None:
+        self._idle_handle = None
+        self.hass.async_create_task(self._async_idle_disconnect())
+
+    async def _async_idle_disconnect(self) -> None:
+        """Close the on-demand session if nothing is using it."""
+        async with self._connect_lock:
+            if self._active_sessions > 0 or not self.client.data.connected:
+                return
+            _LOGGER.info("Releasing chlorinator cloud session (idle)")
+            self._intentional_disconnect = True
+            try:
+                await self.client.disconnect()
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Idle disconnect failed", exc_info=True)
+            finally:
+                self._intentional_disconnect = False
+            self._connection_state = ConnectionState.IDLE
+            self.async_set_updated_data(self.client.data)
+
+    async def _async_poll(self) -> None:
+        """Refresh state by opening a short on-demand session."""
+        if self.is_connection_paused:
+            return
+        try:
+            async with self.async_session(linger=_ON_DEMAND_MIN_SESSION_SECONDS):
+                pass
+        except HomeAssistantError as err:
+            self._log_connection_issue(
+                f"poll:{err}", logging.INFO, "On-demand refresh skipped: %s", err
+            )
 
     @property
     def default_pause_minutes(self) -> int:
@@ -486,7 +729,13 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
 
     async def async_start(self) -> None:
         """Start the background connection manager without waiting for live data."""
-        _LOGGER.info("Starting Halo cloud coordinator")
+        _LOGGER.info("Starting Halo cloud coordinator (%s mode)", self.connection_mode)
+        if self.is_on_demand:
+            # No background connection manager. Take one snapshot so entities
+            # have state after a restart; later refreshes follow the poll
+            # interval and commands open sessions as needed.
+            self.hass.async_create_task(self._async_poll())
+            return
         self._ensure_acid_poll()
         await self._ensure_connection_task()
 
@@ -516,6 +765,8 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
 
     async def _ensure_connection_task(self) -> None:
         """Start the background connection manager if needed."""
+        if self.is_on_demand:
+            return
         if self._connection_task is None or self._connection_task.done():
             self._shutdown_event.clear()
             self._wake_event.clear()
@@ -689,7 +940,10 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         _LOGGER.info("Halo cloud connection manager stopped")
 
     async def _async_update_data(self) -> ChlorinatorLiveData:
-        """Ensure the persistent connection manager is running."""
+        """Ensure the persistent manager runs, or take an on-demand snapshot."""
+        if self.is_on_demand:
+            await self._async_poll()
+            return self.client.data
         await self._ensure_connection_task()
         return self.client.data
 
@@ -703,6 +957,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         self._shutdown_event.set()
         self._wake_event.set()
 
+        self._cancel_idle_timer()
         self._cancel_pending_publish()
 
         if self._started_listener is not None:

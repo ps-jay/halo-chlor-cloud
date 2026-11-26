@@ -189,11 +189,13 @@ class HaloCloudButton(HaloCloudEntity, ButtonEntity):
         if not super().available:
             return False
         if self.entity_description.requires_connection:
-            return self.coordinator.client.data.connected
+            return self.coordinator.controls_available
         return True
 
     async def async_press(self) -> None:
         """Handle the button press."""
-        if self.entity_description.requires_connection and not self.coordinator.client.data.connected:
-            raise HomeAssistantError("Chlorinator cloud is not connected")
+        if self.entity_description.requires_connection:
+            async with self.coordinator.async_session():
+                await self.entity_description.press_fn(self.coordinator)
+            return
         await self.entity_description.press_fn(self.coordinator)

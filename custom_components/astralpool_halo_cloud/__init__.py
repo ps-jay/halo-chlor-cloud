@@ -22,7 +22,16 @@ except ModuleNotFoundError:  # pragma: no cover - Home Assistant provides this.
 from .pychlorinator_cloud.exceptions import SignallingError
 from .pychlorinator_cloud.websocket_client import EQUIPMENT_NAMES
 
-from .const import CONF_AREA_ID, CONF_SERIAL_NUMBER, DOMAIN, PLATFORMS
+from .const import (
+    CONF_AREA_ID,
+    CONF_CONNECTION_MODE,
+    CONF_CONNECTION_PAUSE_MINUTES,
+    CONF_IDLE_DISCONNECT_SECONDS,
+    CONF_POLL_INTERVAL_MINUTES,
+    CONF_SERIAL_NUMBER,
+    DOMAIN,
+    PLATFORMS,
+)
 from .coordinator import HaloCloudCoordinator
 
 SERVICE_WRITE_EQUIPMENT_TIMER = "write_equipment_timer"
@@ -205,7 +214,8 @@ async def _async_handle_write_heat_demand(
             else:
                 kwargs[key] = bool(value)
     try:
-        await coordinator.client.write_heat_demand(**kwargs)
+        async with coordinator.async_session() as client:
+            await client.write_heat_demand(**kwargs)
     except ValueError as err:
         raise HomeAssistantError(f"Invalid heat-demand configuration: {err}") from err
     except (RuntimeError, OSError, SignallingError) as err:
@@ -218,10 +228,11 @@ async def _async_handle_set_light_colour(
     """Handle the set_light_colour service."""
     coordinator = _resolve_service_coordinator(hass, call)
     try:
-        await coordinator.client.set_light_colour(
-            colour=call.data["colour"],
-            zone=int(call.data.get("zone", 0)),
-        )
+        async with coordinator.async_session() as client:
+            await client.set_light_colour(
+                colour=call.data["colour"],
+                zone=int(call.data.get("zone", 0)),
+            )
     except ValueError as err:
         raise HomeAssistantError(f"Invalid light colour: {err}") from err
     except (RuntimeError, OSError, SignallingError) as err:
@@ -234,9 +245,10 @@ async def _async_handle_synchronise_light_colour(
     """Handle the synchronise_light_colour service."""
     coordinator = _resolve_service_coordinator(hass, call)
     try:
-        await coordinator.client.synchronise_light_colour(
-            zone=int(call.data.get("zone", 0)),
-        )
+        async with coordinator.async_session() as client:
+            await client.synchronise_light_colour(
+                zone=int(call.data.get("zone", 0)),
+            )
     except ValueError as err:
         raise HomeAssistantError(f"Invalid light zone: {err}") from err
     except (RuntimeError, OSError, SignallingError) as err:
@@ -249,19 +261,20 @@ async def _async_handle_write_equipment_timer(
     """Handle the write_equipment_timer service."""
     coordinator = _resolve_service_coordinator(hass, call)
     try:
-        await coordinator.client.write_equipment_timer(
-            season=call.data["season"],
-            slot_index=int(call.data["slot_index"]),
-            enabled=bool(call.data["enabled"]),
-            start_hour=int(call.data["start_hour"]),
-            start_min=int(call.data["start_min"]),
-            start_mode=call.data.get("start_mode", "Normal"),
-            stop_hour=int(call.data["stop_hour"]),
-            stop_min=int(call.data["stop_min"]),
-            stop_mode=call.data.get("stop_mode", "Normal"),
-            equipment=list(call.data["equipment"]),
-            pump_speed=call.data.get("pump_speed", "Medium"),
-        )
+        async with coordinator.async_session() as client:
+            await client.write_equipment_timer(
+                season=call.data["season"],
+                slot_index=int(call.data["slot_index"]),
+                enabled=bool(call.data["enabled"]),
+                start_hour=int(call.data["start_hour"]),
+                start_min=int(call.data["start_min"]),
+                start_mode=call.data.get("start_mode", "Normal"),
+                stop_hour=int(call.data["stop_hour"]),
+                stop_min=int(call.data["stop_min"]),
+                stop_mode=call.data.get("stop_mode", "Normal"),
+                equipment=list(call.data["equipment"]),
+                pump_speed=call.data.get("pump_speed", "Medium"),
+            )
     except ValueError as err:
         raise HomeAssistantError(f"Invalid equipment timer configuration: {err}") from err
     except (RuntimeError, OSError, SignallingError) as err:
@@ -274,18 +287,19 @@ async def _async_handle_write_lighting_timer(
     """Handle the write_lighting_timer service."""
     coordinator = _resolve_service_coordinator(hass, call)
     try:
-        await coordinator.client.write_lighting_timer(
-            season=call.data["season"],
-            slot_index=int(call.data["slot_index"]),
-            enabled=bool(call.data["enabled"]),
-            start_hour=int(call.data["start_hour"]),
-            start_min=int(call.data["start_min"]),
-            start_mode=call.data.get("start_mode", "Normal"),
-            stop_hour=int(call.data["stop_hour"]),
-            stop_min=int(call.data["stop_min"]),
-            stop_mode=call.data.get("stop_mode", "Normal"),
-            zones=[int(z) for z in call.data["zones"]],
-        )
+        async with coordinator.async_session() as client:
+            await client.write_lighting_timer(
+                season=call.data["season"],
+                slot_index=int(call.data["slot_index"]),
+                enabled=bool(call.data["enabled"]),
+                start_hour=int(call.data["start_hour"]),
+                start_min=int(call.data["start_min"]),
+                start_mode=call.data.get("start_mode", "Normal"),
+                stop_hour=int(call.data["stop_hour"]),
+                stop_min=int(call.data["stop_min"]),
+                stop_mode=call.data.get("stop_mode", "Normal"),
+                zones=[int(z) for z in call.data["zones"]],
+            )
     except ValueError as err:
         raise HomeAssistantError(f"Invalid lighting timer configuration: {err}") from err
     except (RuntimeError, OSError, SignallingError) as err:
@@ -383,9 +397,28 @@ def _async_purge_obsolete_entities(hass: HomeAssistant, entry: ConfigEntry) -> N
             registry.async_remove(entity_entry.entity_id)
 
 
+_RELOAD_OPTION_KEYS = (
+    CONF_CONNECTION_MODE,
+    CONF_IDLE_DISCONNECT_SECONDS,
+    CONF_POLL_INTERVAL_MINUTES,
+    CONF_CONNECTION_PAUSE_MINUTES,
+)
+
+
+def _reload_options_snapshot(entry: ConfigEntry) -> tuple[Any, ...]:
+    return tuple(entry.options.get(key) for key in _RELOAD_OPTION_KEYS)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up AstralPool Halo Cloud from a config entry."""
     coordinator = HaloCloudCoordinator(hass, entry)
+    options_snapshot = _reload_options_snapshot(entry)
+
+    async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+        if _reload_options_snapshot(entry) != options_snapshot:
+            await hass.config_entries.async_reload(entry.entry_id)
+
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await coordinator.async_load_persistent_state()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     _async_purge_obsolete_entities(hass, entry)

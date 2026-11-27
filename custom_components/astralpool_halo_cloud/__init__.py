@@ -22,16 +22,7 @@ except ModuleNotFoundError:  # pragma: no cover - Home Assistant provides this.
 from .pychlorinator_cloud.exceptions import SignallingError
 from .pychlorinator_cloud.websocket_client import EQUIPMENT_NAMES
 
-from .const import (
-    CONF_AREA_ID,
-    CONF_CONNECTION_MODE,
-    CONF_CONNECTION_PAUSE_MINUTES,
-    CONF_IDLE_DISCONNECT_SECONDS,
-    CONF_POLL_INTERVAL_MINUTES,
-    CONF_SERIAL_NUMBER,
-    DOMAIN,
-    PLATFORMS,
-)
+from .const import CONF_AREA_ID, CONF_SERIAL_NUMBER, DOMAIN, PLATFORMS
 from .coordinator import HaloCloudCoordinator
 
 SERVICE_WRITE_EQUIPMENT_TIMER = "write_equipment_timer"
@@ -397,26 +388,14 @@ def _async_purge_obsolete_entities(hass: HomeAssistant, entry: ConfigEntry) -> N
             registry.async_remove(entity_entry.entity_id)
 
 
-_RELOAD_OPTION_KEYS = (
-    CONF_CONNECTION_MODE,
-    CONF_IDLE_DISCONNECT_SECONDS,
-    CONF_POLL_INTERVAL_MINUTES,
-    CONF_CONNECTION_PAUSE_MINUTES,
-)
-
-
-def _reload_options_snapshot(entry: ConfigEntry) -> tuple[Any, ...]:
-    return tuple(entry.options.get(key) for key in _RELOAD_OPTION_KEYS)
-
-
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up AstralPool Halo Cloud from a config entry."""
     coordinator = HaloCloudCoordinator(hass, entry)
-    options_snapshot = _reload_options_snapshot(entry)
 
     async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-        if _reload_options_snapshot(entry) != options_snapshot:
-            await hass.config_entries.async_reload(entry.entry_id)
+        # Connection options apply live; entities also write to entry.options
+        # (e.g. the time-drift threshold), so never reload from here.
+        await coordinator.async_options_updated()
 
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await coordinator.async_load_persistent_state()

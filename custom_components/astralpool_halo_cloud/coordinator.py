@@ -150,11 +150,9 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         self._idle_handle: asyncio.TimerHandle | None = None
         self._intentional_disconnect = False
         self._session_started_monotonic: float | None = None
-        if self.is_on_demand:
-            poll_minutes = self.poll_interval_minutes
-            self.update_interval = (
-                datetime.timedelta(minutes=poll_minutes) if poll_minutes > 0 else None
-            )
+        self._applied_mode = self.connection_mode
+        self._applied_poll = self.poll_interval_minutes
+        self._apply_update_interval()
         # Lazy import keeps the coordinator module importable without HA storage
         # stubs (the shape-check tests import this module without HA installed).
         from .acid import AcidReservoirTracker
@@ -612,6 +610,56 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
                 f"poll:{err}", logging.INFO, "On-demand refresh skipped: %s", err
             )
 
+    @callback
+    def _apply_update_interval(self) -> None:
+        """Scheduled refreshes only apply in on-demand mode."""
+        poll = self.poll_interval_minutes
+        self.update_interval = (
+            datetime.timedelta(minutes=poll) if self.is_on_demand and poll > 0 else None
+        )
+
+    async def async_set_connection_mode(self, mode: str) -> None:
+        """Persist a connection mode and apply it live, without reloading."""
+        if mode == self.connection_mode:
+            return
+        self.hass.config_entries.async_update_entry(
+            self._entry, options={**self._entry.options, CONF_CONNECTION_MODE: mode}
+        )
+        await self.async_options_updated()
+
+    async def async_options_updated(self) -> None:
+        """Apply changed connection options live.
+
+        The idle time and pause length are read when used, so only the mode
+        and the refresh interval need acting on. Idempotent: safe to call from
+        both the switch and the config entry update listener.
+        """
+        if self.connection_mode != self._applied_mode:
+            await self._async_apply_connection_mode()
+        elif self.poll_interval_minutes != self._applied_poll:
+            self._applied_poll = self.poll_interval_minutes
+            self._apply_update_interval()
+            self.async_set_updated_data(self.client.data)
+
+    async def _async_apply_connection_mode(self) -> None:
+        self._applied_mode = self.connection_mode
+        self._applied_poll = self.poll_interval_minutes
+        self._apply_update_interval()
+        if self.is_on_demand:
+            _LOGGER.info("Switching to on-demand connection mode")
+            # The background manager exits at its next check; release the
+            # controller once the session has been idle long enough.
+            self._wake_event.set()
+            if self._active_sessions == 0:
+                self._schedule_idle_disconnect()
+        else:
+            _LOGGER.info("Switching to persistent connection mode")
+            self._cancel_idle_timer()
+            self._next_connect_at = None
+            self._ensure_acid_poll()
+            await self._ensure_connection_task()
+        self.async_set_updated_data(self.client.data)
+
     @property
     def default_pause_minutes(self) -> int:
         """Return the configured default cloud-pause duration in minutes.
@@ -826,6 +874,9 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         backoff = _EXPECTED_RECONNECT_BACKOFF_START
 
         while not self._shutdown_event.is_set():
+            if self.is_on_demand:
+                # Switched to on-demand at runtime: stop managing the session.
+                break
             if self._clear_expired_pause():
                 self.async_set_updated_data(self.client.data)
 
@@ -869,6 +920,10 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
                     self._next_connect_at = None
                     backoff = _EXPECTED_RECONNECT_BACKOFF_START
                     _LOGGER.info("Chlorinator cloud connected")
+                    self._session_started_monotonic = time.monotonic()
+                    if self.is_on_demand:
+                        # Mode flipped while this connect was in flight.
+                        self._schedule_idle_disconnect()
                     # Clear the cloud-unreachable notification (if any).
                     # We only dismiss on a real connect; a session may still
                     # be short-lived, in which case the disconnect handler
@@ -936,7 +991,11 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
                     backoff = min(max(backoff, _UNEXPECTED_RECONNECT_BACKOFF_START) * 2, _RECONNECT_BACKOFF_MAX)
 
         if self._connection_state not in (ConnectionState.SHUTTING_DOWN,):
-            self._connection_state = ConnectionState.IDLE
+            self._connection_state = (
+                ConnectionState.CONNECTED
+                if self.client.data.connected
+                else ConnectionState.IDLE
+            )
         _LOGGER.info("Halo cloud connection manager stopped")
 
     async def _async_update_data(self) -> ChlorinatorLiveData:

@@ -105,7 +105,7 @@
           "connection_pause_minutes": "Default pause length (0 = until resumed)"
         },
         "data_description": {
-          "connection_mode": "Changing this reloads the integration.",
+          "connection_mode": "The starting mode. The Stay Connected switch changes it at any time, and either way it applies immediately without reloading the integration.",
           "idle_disconnect_seconds": "Sessions are never closed in under 30 seconds. Longer values reuse one session across several commands and churn the cloud relay less.",
           "poll_interval_minutes": "How often to open a short session to refresh state. State changed from the vendor app or the controller only appears at the next refresh.",
           "connection_pause_minutes": "Used by the Pause cloud connection button."

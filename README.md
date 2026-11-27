@@ -342,12 +342,21 @@ Enable it under **Settings → Devices & Services → AstralPool Halo Cloud → 
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| Connection mode | Persistent | `On demand` connects only to send a command or refresh state. Changing this reloads the integration. |
+| Connection mode | Persistent | `On demand` connects only to send a command or refresh state. This is the starting mode; the **Stay Connected** switch (below) changes it at any time. Applies immediately, no reload. |
 | Idle time before disconnecting | 60 s | How long the session lingers after its last use, so a burst of commands shares one session. Sessions are never closed in under 30 s. |
 | Refresh interval | 30 min | How often a short session is opened to refresh state. `0` disables scheduled refreshes. |
 | Default pause length | 15 min | Used by the Pause cloud connection button. |
 
-How it behaves:
+#### Stay Connected switch
+
+The integration adds a **Stay Connected** switch to the chlorinator device, so you can change modes from a dashboard or an automation:
+
+- **On**: keep one cloud session open and reconnect if it drops (the original behaviour). Live state, but the vendor app is locked out.
+- **Off**: on-demand. The controller is released after the idle time, and commands and refreshes open a short session when needed.
+
+Flipping the switch takes effect straight away and is remembered across restarts. Turning it **off** while connected releases the controller after the idle time; turning it **on** connects immediately. For example, turn it off before you open the vendor app, or run an automation that turns it on overnight.
+
+How on-demand behaves:
 
 - Selects, numbers, buttons and services open a session when used, wait for fresh state so setpoint writes see current values, send the command, and release the chlorinator after the idle time.
 - Control entities stay available while no session is open; only an explicit pause makes them unavailable.

@@ -1,32 +1,14 @@
 """Acid reservoir tracking for the AstralPool Halo Cloud integration.
 
-The controller has no acid tank-level sensor. It reports a daily acid-dosing
-counter in 0x0259. This resets at the controller's day rollover. This module
-tracks a user-managed reservoir HA-side: the user logs a refill (sets
-remaining = bottle size), and we decrement the remaining volume as the
-controller doses.
-The interpretation of the raw 0x0259 counter is firmware-specific:
+The controller has no acid tank-level sensor. On firmware 2.7 and newer it
+reports a daily acid-dosing counter in 0x0259 that is already in millilitres: it
+matches the Halo panel's "Dosing Pump: N ml today" (for example raw 756 shows
+as 756 ml). The counter resets at the controller's day rollover.
 
-Firmware 2.7:
-  The 0x0259 value has been observed to match the Halo panel's
-  "Dosing Pump: N ml today" value directly. For firmware 2.7, the raw value
-  is therefore treated as millilitres.
-Other / unknown firmware:
-  The raw value is treated as pump-seconds and converted to millilitres using
-  the acid pump dose rate (mL/min, ``acid_pump_size`` from 0x0064/0x0069).
-
-Units caveat: the vendor field is named DosingPumpSecs and the 1.5.x app
-renders the raw value as "ml today", while the 2.x app carries both seconds
-and mL plus a mL/min flow rate. This makes the historical interpretation of
-the raw value ambiguous and strongly suggests that, where the value
-represents seconds, mL = seconds x rate / 60.
-
-Firmware 2.7 testing has shown that the raw 0x0259 value can instead be used
-directly as millilitres, so the firmware-specific handling above is
-intentional. AstralPool has not formally documented the units of this field,
-and the existing reverse-engineered documentation was developed against older
-firmware. The raw counter is also exposed so the derived dosing volume can be
-sanity-checked against a live dose.
+This module tracks a user-managed reservoir HA-side: the user logs a refill
+(sets remaining = bottle size), and we decrement the remaining volume as the
+controller doses. Firmware older than 2.7 is not supported, so there is no
+pump-seconds conversion and no acid pump dose rate is needed.
 """
 
 from __future__ import annotations
@@ -43,15 +25,6 @@ _LOGGER = logging.getLogger(__name__)
 _STORE_VERSION = 1
 DEFAULT_BOTTLE_LITRES = 20.0
 
-# Firmware versions for which 0x0259 has been directly verified to report
-# millilitres rather than pump seconds.
-_RAW_DOSING_VALUE_IS_ML_FIRMWARE = {
-    "2.7",
-}
-
-# Vendor default acid pump dose rate when the capability is unknown (mL/min).
-_DEFAULT_PUMP_ML_PER_MIN = 5
-
 
 class AcidReservoirTracker:
     """Persistent estimate of remaining acid, driven by daily dosing."""
@@ -67,8 +40,7 @@ class AcidReservoirTracker:
         self.remaining_ml: float = DEFAULT_BOTTLE_LITRES * 1000.0
         self.last_refill: Optional[Any] = None  # aware datetime
 
-        # This stores the raw 0x0259 daily counter regardless of its
-        # firmware-specific units.
+        # Last raw 0x0259 daily counter (millilitres) seen, to compute deltas.
         self._last_dosing_today: Optional[int] = None
 
         self._loaded = False
@@ -103,8 +75,8 @@ class AcidReservoirTracker:
 
             # Read the current key first. Fall back to the legacy
             # ``last_seconds_today`` key so existing stored reservoir state from
-            # earlier versions survives the migration to the firmware-independent
-            # ``last_dosing_today`` name.
+            # earlier versions survives the rename. The stored number is the same
+            # raw counter either way.
             self._last_dosing_today = data.get(
                 "last_dosing_today",
                 data.get("last_seconds_today"),
@@ -126,66 +98,8 @@ class AcidReservoirTracker:
             }
         )
 
-    @staticmethod
-    def _normalise_firmware_version(
-        firmware_version: Optional[str],
-    ) -> Optional[str]:
-        """Return the firmware major.minor version."""
-        if not firmware_version:
-            return None
-
-        parts = str(firmware_version).strip().split(".")
-
-        if len(parts) < 2:
-            return str(firmware_version).strip()
-
-        return f"{parts[0]}.{parts[1]}"
-
-    @classmethod
-    def _raw_value_is_ml(
-        cls,
-        firmware_version: Optional[str],
-    ) -> bool:
-        """Return True when 0x0259 is known to be a millilitre counter."""
-        version = cls._normalise_firmware_version(firmware_version)
-        return version in _RAW_DOSING_VALUE_IS_ML_FIRMWARE
-
-    @staticmethod
-    def _ml_per_second(
-        pump_ml_per_min: Optional[int],
-    ) -> float:
-        rate = (
-            pump_ml_per_min
-            if pump_ml_per_min
-            else _DEFAULT_PUMP_ML_PER_MIN
-        )
-        return float(rate) / 60.0
-
-    @classmethod
-    def _dosing_counter_to_ml(
-        cls,
-        dosing_today: int,
-        pump_ml_per_min: Optional[int],
-        firmware_version: Optional[str],
-    ) -> float:
-        """Convert the raw 0x0259 daily counter to millilitres."""
-
-        if cls._raw_value_is_ml(firmware_version):
-            # Firmware 2.7: raw 0x0259 value is the Halo panel's
-            # "Dosing Pump: N ml today" value.
-            return float(dosing_today)
-
-        # Older / unknown firmware: retain the original seconds-based
-        # interpretation.
-        return dosing_today * cls._ml_per_second(pump_ml_per_min)
-
-    async def async_ingest(
-        self,
-        dosing_today: Optional[int],
-        pump_ml_per_min: Optional[int],
-        firmware_version: Optional[str],
-    ) -> bool:
-        """Ingest a fresh 0x0259 daily dosing reading."""
+    async def async_ingest(self, dosing_today: Optional[int]) -> bool:
+        """Ingest a fresh 0x0259 daily dosing reading (millilitres)."""
 
         if not self._loaded or dosing_today is None:
             return False
@@ -207,15 +121,9 @@ class AcidReservoirTracker:
         changed = False
 
         if delta > 0:
-            used_ml = self._dosing_counter_to_ml(
-                delta,
-                pump_ml_per_min,
-                firmware_version,
-            )
-
             new_remaining = max(
                 0.0,
-                self.remaining_ml - used_ml,
+                self.remaining_ml - float(delta),
             )
 
             if new_remaining != self.remaining_ml:
@@ -270,23 +178,12 @@ class AcidReservoirTracker:
             1,
         )
 
-    def used_today_ml(
-        self,
-        dosing_today: Optional[int],
-        pump_ml_per_min: Optional[int],
-        firmware_version: Optional[str],
-    ) -> Optional[float]:
-        """Return today's acid use in millilitres."""
-
+    @staticmethod
+    def used_today_ml(dosing_today: Optional[int]) -> Optional[float]:
+        """Return today's acid use in millilitres (the raw counter)."""
         if dosing_today is None:
             return None
-
-        used_ml = self._dosing_counter_to_ml(
-            dosing_today,
-            pump_ml_per_min,
-            firmware_version,
-        )
-        return round(used_ml, 0)
+        return float(dosing_today)
 
     def _days_since_refill(self) -> Optional[float]:
         if self.last_refill is None:

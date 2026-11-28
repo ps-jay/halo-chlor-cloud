@@ -177,18 +177,9 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         if dosing_today is None or dosing_today == self._acid_last_secs:
             return
 
-        firmware = self.client.data.firmware_version
-        pump = self.client.data.acid_pump_size_ml_per_min
-
         self._acid_last_secs = dosing_today
 
-        self.hass.async_create_task(
-            self.acid.async_ingest(
-                dosing_today,
-                pump,
-                firmware,
-            )
-        )
+        self.hass.async_create_task(self.acid.async_ingest(dosing_today))
 
     @callback
     def _cancel_pending_publish(self) -> None:

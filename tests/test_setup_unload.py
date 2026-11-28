@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from unittest.mock import patch
 
 from conftest import DOMAIN, ON_DEMAND, SERIAL, FakeClient
@@ -66,23 +65,6 @@ async def test_the_configured_area_is_applied_to_the_device(hass, setup_integrat
 
     device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, SERIAL), entry.entry_id)
     assert device.area_id == area.id
-
-
-async def test_setup_survives_without_the_http_component(hass, setup_integration, caplog):
-    """The bundled cards need hass.http; without it setup must still succeed and say so."""
-    with caplog.at_level(logging.WARNING):
-        entry = await setup_integration(ON_DEMAND)
-
-    assert entry.state is ConfigEntryState.LOADED
-    assert "Could not register Halo Cloud frontend cards" in caplog.text
-
-
-async def test_the_frontend_cards_are_registered_once_per_setup(hass, setup_integration):
-    with patch("custom_components.astralpool_halo_cloud.frontend.async_register_frontend") as register:
-        entry = await setup_integration(ON_DEMAND)
-
-    assert entry.state is ConfigEntryState.LOADED
-    register.assert_awaited_once_with(hass)
 
 
 async def test_the_cloud_connected_sensor_follows_the_session(hass, setup_integration):

@@ -162,8 +162,8 @@ def _timer_summary_value(data: ChlorinatorLiveData) -> str | None:
     return f"{active}/{total} active"
 
 
-# Maps the vendor-equipment chip key (used in the bundled Lovelace schedule view and
-# the equipment timer slots) to (kind, slot_number). Used by the
+# Maps the vendor-equipment chip key (used in the equipment timer slots)
+# to (kind, slot_number). Used by the
 # timer-summary attributes to derive a presence + label per chip from the
 # live valve setup records the controller emits on 0x0516.
 # PoolSpa intentionally excluded from the chip catalog — it's a Pool/Spa

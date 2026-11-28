@@ -3,9 +3,11 @@
 <!-- markdownlint-disable MD013 MD028 MD033 -->
 
 > [!CAUTION]
-> **Stop before installing this. This is work in progress, pre-release software.**
+> **This is a cut-down fork, kept small for one particular setup. If you are not sure it suits yours, use [Rob Markoski's original integration](https://github.com/robmarkoski/pychlorinator-cloud) instead.**
 >
-> This integration may break at any time. There is no stability promise, no warranty, and no vendor support path.
+> It reads the controller's state and offers only a handful of controls. Most of the original's controls and extras have been removed (see [About this fork](#about-this-fork)), and it has no Lovelace cards of its own. **It is built for a Halo Chlor on its own, and does not support the Halo Hub or Halo Xpand expansion modules**, which add heater, valve, extra pump and outlet control. Some of their readings may still appear (heater, valve and relay sensors), but nothing here is designed for or tested with them. If you have either, this fork is not for you. If you want any of the removed features, start from the original.
+>
+> It uses an unofficial, reverse-engineered cloud protocol, so it may stop working at any time. There is no stability promise, no warranty, and no vendor support path.
 >
 > **This fork requires Halo Chlor firmware `2.7` or newer.** The controller reports its version in `buildinfo.pbver` during cloud connection, and the Firmware Version sensor shows it. Older firmware is not supported. Controller variants, regions, and accessory combinations are untested. See [Firmware Compatibility](#firmware-compatibility).
 >
@@ -29,7 +31,7 @@
 
 AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes 134 Home Assistant entities (75 sensors, 46 binary sensors, 4 selects, 2 numbers, 6 buttons, 1 switch), two `astralpool_halo_cloud.*` service calls, and a bundled Lovelace card for viewing the timer schedule.
+The integration exposes 134 Home Assistant entities (75 sensors, 46 binary sensors, 4 selects, 2 numbers, 6 buttons, 1 switch), and two `astralpool_halo_cloud.*` service calls.
 
 > [!NOTE]
 > In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.
@@ -40,8 +42,17 @@ This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.co
 
 - **Setup by entering the cloud credentials**, with **BLE onboarding removed**. Firmware `2.7`+ blocks third-party BLE pairing, so that path could never complete (based on [@davidbell81](https://github.com/davidbell81)'s work).
 - **On-demand connection mode** and a **Stay Connected** switch, so Home Assistant does not hold the single cloud session permanently. See [On-demand connection](#on-demand-connection).
-- **Acid dosing in millilitres** for firmware 2.7 (from [upstream PR #5](https://github.com/robmarkoski/pychlorinator-cloud/pull/5) by trevvv123), with support for older firmware removed.
+- **Acid dosing in millilitres** for firmware 2.7 (from [upstream PR #5](https://github.com/robmarkoski/pychlorinator-cloud/pull/5) by trevvv123), with support for older firmware removed. The counter is still read and decoded, but no entity shows it now that the acid reservoir tracking is gone.
 - A minimum of Home Assistant `2026.11.0` and Python `3.14.2`, and tests that run against real Home Assistant in CI.
+
+It also removes a lot, to keep it small. Compared with upstream there is no:
+
+- BLE onboarding, and so no support for firmware before `2.7`
+- maintenance programs, acid dosing hold, heater mode and setpoint writes, pH and ORP setpoint writes, or acid reservoir tracking
+- timer writes, heat-demand schedule, jets and blade controls, or GPO support
+- bundled Lovelace cards
+
+If you want any of those, use [the original](https://github.com/robmarkoski/pychlorinator-cloud). The Halo Hub and Halo Xpand are not supported by this fork either.
 
 ## Current Status
 
@@ -60,7 +71,6 @@ This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.co
 | Last-known value persistence | Implemented | Most live values restore from the previous HA session on restart. Live-only values (heater setpoint, chemistry watermarks, timer pump speed) stay Unknown until first refresh by design. |
 | Error code labels | Decoded from vendor app | 77 codes across Hardware / Sensor / Pump / Heater / Chemistry / Lighting / Solar / Cell / Flow / Acid / Firmware categories. Each carries severity (Information / Warning / Fault), category, reason, and recommended action. |
 | Timer/schedule reads | Implemented, diagnostic | Schedule metadata and slot readback exist. |
-| Bundled Lovelace card | Implemented, experimental | `custom:halo-schedule-view` visualises active timer slots. |
 | Local/LAN mode | Not exposed in Home Assistant | Low-level library code exists, but this HA integration is cloud-first. |
 
 ## Entity Catalogue
@@ -161,31 +171,6 @@ All services are under the `astralpool_halo_cloud` domain and target one Halo de
 | --- | --- | --- |
 | `set_light_colour` | Set a light zone's colour/effect (colour-capable models only). An invalid name returns the valid options for your light model. | `colour` (model-specific name, e.g. "Blue", "Disco"), `zone` (0–3) |
 | `synchronise_light_colour` | Sync all zones to the given zone's colour. | `zone` (0–3) |
-
-## Bundled Lovelace Card
-
-One custom Lovelace card ships with the integration: `custom:halo-schedule-view`, a read-only timeline view of active equipment runs.
-
-The integration serves the card module at this path:
-
-```yaml
-resources:
-  - url: /astralpool_halo_cloud/halo-schedule-view.js
-    type: module
-```
-
-Example card:
-
-```yaml
-type: custom:halo-schedule-view
-entity: sensor.halo_<SERIAL>_equipment_timer_summary
-name: Pool Schedule
-```
-
-Notes for wiring:
-
-- `entity` should point at the `equipment_timer_summary` sensor for the Halo device.
-- Use `button.halo_<SERIAL>_refresh_timer_config` for an immediate readback sweep of the timer slots.
 
 ## Recommended Dashboard
 
@@ -555,9 +540,11 @@ This project is licensed under the [MIT License](LICENSE). The licence keeps the
 ## Final Warning
 
 > [!CAUTION]
-> **Stop before installing this. This is work in progress, pre-release software.**
+> **This is a cut-down fork, kept small for one particular setup. If you are not sure it suits yours, use [Rob Markoski's original integration](https://github.com/robmarkoski/pychlorinator-cloud) instead.**
 >
-> This integration may break at any time. There is no stability promise, no warranty, and no vendor support path.
+> It reads the controller's state and offers only a handful of controls. Most of the original's controls and extras have been removed (see [About this fork](#about-this-fork)), and it has no Lovelace cards of its own. **It is built for a Halo Chlor on its own, and does not support the Halo Hub or Halo Xpand expansion modules**, which add heater, valve, extra pump and outlet control. Some of their readings may still appear (heater, valve and relay sensors), but nothing here is designed for or tested with them. If you have either, this fork is not for you. If you want any of the removed features, start from the original.
+>
+> It uses an unofficial, reverse-engineered cloud protocol, so it may stop working at any time. There is no stability promise, no warranty, and no vendor support path.
 >
 > **This fork requires Halo Chlor firmware `2.7` or newer.** Older firmware is not supported. Controller variants, regions, and accessory combinations are untested.
 >

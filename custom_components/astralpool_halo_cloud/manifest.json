@@ -1,9 +1,6 @@
 {
   "domain": "astralpool_halo_cloud",
   "name": "AstralPool Halo Cloud",
-  "after_dependencies": [
-    "http"
-  ],
   "categories": [
     "water.pools_spas"
   ],

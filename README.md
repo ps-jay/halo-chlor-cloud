@@ -588,7 +588,7 @@ It also depends on Home Assistant and HACS for the integration and distribution 
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [MIT License](LICENSE). The licence keeps the original copyright of Rob M, the author of the upstream project this repository is forked from, alongside the copyright of this fork's maintainer.
 
 ## Final Warning
 

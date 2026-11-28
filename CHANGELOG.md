@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Minimum firmware is now Halo Chlor 2.7.** Support for older firmware is removed: the firmware-version gate and the pump-seconds conversion for acid dosing are gone, and the acid pump dose rate is no longer an input. `acid_dosing_seconds_today` is renamed `acid_dosing_ml_today` (no entity keys change), and the stored `last_seconds_today` value still loads.
 - Minimum Home Assistant raised from 2024.6.0 to 2026.7.1, and CI now runs on Python 3.14.2 (Home Assistant 2026.7 requires it). The old minimum was already inaccurate: the frontend card registration needs `async_register_static_paths` (Home Assistant 2024.7), and the options flow needs `OptionsFlow.config_entry`, which does not exist in 2024.6.0. Every Home Assistant import was checked against the 2026.7.0 and 2026.11.0 sources and no code changes were needed.
 - Entity commands and services now go through `coordinator.async_session()`, which is a connected-check in persistent mode and opens a session in on-demand mode.
+- Manifest `codeowners`, `documentation` and `issue_tracker` now point at this repository instead of upstream, and the LICENSE adds the fork maintainer's copyright line beside the original author's.
 
 ## [0.3.0-beta.3] - 2026-07-10
 

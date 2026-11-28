@@ -16,13 +16,13 @@
     "water.pools_spas"
   ],
   "codeowners": [
-    "@robmarkoski"
+    "@ps-jay"
   ],
   "config_flow": true,
-  "documentation": "https://github.com/robmarkoski/pychlorinator-cloud",
+  "documentation": "https://github.com/ps-jay/halo-chlor-cloud",
   "integration_type": "hub",
   "iot_class": "cloud_push",
-  "issue_tracker": "https://github.com/robmarkoski/pychlorinator-cloud/issues",
+  "issue_tracker": "https://github.com/ps-jay/halo-chlor-cloud/issues",
   "requirements": [
     "websockets>=12.0"
   ],

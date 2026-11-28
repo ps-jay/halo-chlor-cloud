@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The manifest requirement is now `websockets>=15.0.1` (was `>=12.0`). The client calls `websockets.connect(additional_headers=...)`, which only exists from websockets 14, and Home Assistant 2026.7 itself requires 15.0.1, so no supported install was affected.
 - Acid dosing is read in millilitres. On firmware 2.7 the `0x0259` counter already is millilitres (raw `756` is the panel's "Dosing Pump: 756 ml today"), but it was converted as if it were pump seconds, overstating or understating acid used and remaining. Based on trevvv123's work in robmarkoski/pychlorinator-cloud#5.
 
 ### Changed

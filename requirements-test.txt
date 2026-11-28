@@ -1,8 +1,9 @@
-# Dependencies for the unit tests. Home Assistant itself is stubbed, see tests/conftest.py.
-# Pinned exactly so Renovate can update them; ranges are never changed.
-# websockets here is the version the tests run against. The integration's own
-# minimum is the lower bound in manifest.json.
-pytest==9.2.0
-websockets==17.4
-# Stand-in for the library Home Assistant provides; the config flow builds schemas with it.
-voluptuous==0.16.0
+# Tests run against real Home Assistant: the MINIMUM supported version.
+# This pin must equal "homeassistant" in hacs.json, and Renovate does not update it.
+# pytest-homeassistant installs exactly that Home Assistant, and pins pytest itself.
+pytest-homeassistant==2026.11.0
+pytest==9.0.3
+
+# Integration requirements are installed by Home Assistant at runtime, never by the
+# test package, so list them here. This is the floor declared in manifest.json.
+websockets==15.0.1

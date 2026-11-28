@@ -741,7 +741,9 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             self._shutdown_event.clear()
             self._wake_event.clear()
             _LOGGER.info("Creating Halo cloud connection task")
-            self._connection_task = self.hass.async_create_task(self._connection_manager())
+            self._connection_task = self.hass.async_create_background_task(
+                self._connection_manager(), name=f"{DOMAIN} cloud connection manager"
+            )
         else:
             _LOGGER.debug("Halo cloud connection task already running")
             self._wake_event.set()

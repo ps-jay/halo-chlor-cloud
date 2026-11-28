@@ -32,7 +32,7 @@ def test_major_updates_are_never_automerged():
             assert not rule.get("automerge"), "major updates need a human"
 
 
-@pytest.mark.parametrize("name", ["requirements-test.txt", "requirements-lint.txt"])
+@pytest.mark.parametrize("name", ["requirements-test.txt", "requirements-test-latest.txt", "requirements-lint.txt"])
 def test_requirements_are_pinned_exactly(name):
     """Renovate never changes a range such as pytest>=8, so it must be pinned."""
     lines = [line.strip() for line in (ROOT / name).read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
@@ -46,3 +46,16 @@ def test_renovate_workflow_uses_a_dedicated_token_not_github_token():
     workflow = (ROOT / ".github" / "workflows" / "renovate.yml").read_text()
     assert "secrets.RENOVATE_TOKEN" in workflow
     assert "secrets.GITHUB_TOKEN" not in workflow
+
+
+def test_the_minimum_version_test_leg_is_never_updated_by_renovate():
+    """requirements-test.txt must equal the minimum Home Assistant, so only a human changes it."""
+    config = _load_jsonc(ROOT / ".github" / "renovate.jsonc")
+    rules = [rule for rule in config["packageRules"] if "requirements-test.txt" in rule.get("matchFileNames", [])]
+    assert rules, "expected a rule that covers requirements-test.txt"
+    assert all(rule.get("enabled") is False for rule in rules)
+
+
+def test_the_latest_version_test_leg_is_tracked_by_renovate():
+    config = _load_jsonc(ROOT / ".github" / "renovate.jsonc")
+    assert not any("requirements-test-latest.txt" in rule.get("matchFileNames", []) for rule in config["packageRules"])

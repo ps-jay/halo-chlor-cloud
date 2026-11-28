@@ -29,7 +29,7 @@
 
 AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes around 165 Home Assistant entities (88 sensors, 49 binary sensors, 11 selects, 6 numbers, 9 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
+The integration exposes 162 Home Assistant entities (86 sensors, 49 binary sensors, 11 selects, 6 numbers, 9 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
 
 > [!NOTE]
 > In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.
@@ -41,7 +41,7 @@ This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.co
 - **Setup by entering the cloud credentials**, with **BLE onboarding removed**. Firmware `2.7`+ blocks third-party BLE pairing, so that path could never complete (based on [@davidbell81](https://github.com/davidbell81)'s work).
 - **On-demand connection mode** and a **Stay Connected** switch, so Home Assistant does not hold the single cloud session permanently. See [On-demand connection](#on-demand-connection).
 - **Acid dosing in millilitres** for firmware 2.7 (from [upstream PR #5](https://github.com/robmarkoski/pychlorinator-cloud/pull/5) by trevvv123), with support for older firmware removed.
-- A minimum of Home Assistant `2026.7.1` and Python `3.14.2`, and unit tests that run in CI.
+- A minimum of Home Assistant `2026.11.0` and Python `3.14.2`, and tests that run against real Home Assistant in CI.
 
 ## Current Status
 
@@ -388,7 +388,7 @@ Caveats:
 
 ### Prerequisites
 
-- Home Assistant Core `2026.7.1` or newer (the version `hacs.json` declares). Home Assistant 2026.7 itself requires Python 3.14.2 or newer.
+- Home Assistant Core `2026.11.0` or newer (the version `hacs.json` declares). Home Assistant 2026.11 itself requires Python 3.14.2 or newer.
 - HACS installed.
 - A Halo controller running **firmware `2.7` or newer**, already registered and working in the official AstralPool app.
 - Its cloud credentials (serial number, username and password). No Bluetooth adapter is needed.
@@ -486,7 +486,7 @@ No promises and no timeline. These are the main known gaps:
 - Local-mode / direct-controller bypass. Currently the integration is cloud-only via AstralPool's relay. A direct-WiFi or LAN-discovery path would survive cloud outages but is not implemented.
 - Optional logical child devices for pump, lights, valves, and other accessory groups, using Home Assistant `via_device` for better area targeting and dashboards.
 - Confirm on-demand connection against a real chlorinator, including whether frequent client-initiated disconnects affect the cloud relay.
-- Home Assistant integration tests. The current tests stub Home Assistant, so they do not cover config flows, entity registration or services.
+- An end-to-end test against a fake Halo cloud server. The tests fake the network client, so the real WebSocket client and protocol handling are only covered by the parser tests.
 - Broader hardware matrix testing. This has only been tested on one controller so far.
 - HACS default repository inclusion. For now it must be added as a custom repository.
 
@@ -533,14 +533,18 @@ Please keep safety-critical or dosing-related changes conservative.
 
 ### Running the tests
 
-The unit tests need only Python `3.14` or newer, `pytest` and `websockets`. Home Assistant itself is not installed: `tests/conftest.py` stubs the few Home Assistant names the code imports, so the tests cover the coordinator, acid tracker and parsers rather than real Home Assistant behaviour.
+The tests run against **real Home Assistant**, using the official `pytest-homeassistant` package. Only the network client (`HaloWebSocketClient`) is faked, so config flows, config entries, the entity and device registries, services and storage are all the real thing. The package's version is the Home Assistant version it installs.
+
+CI runs them on two versions: the declared minimum, `2026.11.0` (`requirements-test.txt`, which must equal `homeassistant` in `hacs.json`), and the latest release (`requirements-test-latest.txt`). The minimum leg also pins `websockets` to the manifest floor, so that floor is exercised too.
 
 ```bash
-python -m pip install -r requirements-test.txt
+python -m pip install -r requirements-test.txt    # or requirements-test-latest.txt
 python -m pytest
 ```
 
-The Validate workflow runs the same tests, a lint job, a compile check, `hassfest` and the HACS validator on every pull request.
+It needs Python 3.14.2 or newer, which Home Assistant 2026.11 requires. Installing Home Assistant takes about a minute and the tests then take under a minute (measured locally). `pytest.ini` disables the `respx` plugin, because Home Assistant 2026.11 aliases `httpx` on import and `respx` imports it first.
+
+The Validate workflow runs the tests on both versions, a lint job, a compile check, `hassfest` and the HACS validator on every pull request.
 
 The lint job runs `yamllint --strict` with the default rules (every YAML file starts with `---`), `actionlint` on the workflows, and `ruff` for Python: `ruff check` for linting and `ruff format` for formatting, at a line length of 140. The rules are chosen explicitly in `pyproject.toml`. To run it locally:
 
@@ -560,6 +564,7 @@ The formatting commits are listed in `.git-blame-ignore-revs`; run `git config b
 
 - Minor, patch and digest updates are grouped into one pull request and merged automatically once the Validate workflow passes.
 - Major updates are grouped into a separate pull request and are never merged automatically.
+- Home Assistant and its test package are updated together, in `requirements-test-latest.txt`. `requirements-test.txt` is the minimum-version test leg and is never updated by Renovate: it must equal the minimum Home Assistant in `hacs.json`, so it changes only when that does.
 - The `requirements` in `manifest.json` (a lower bound for users), the minimum Home Assistant version in `hacs.json`, and the actions that follow a branch (`hassfest@master`, `hacs/action@main`) are deliberately left alone.
 
 The workflow needs a repository secret named `RENOVATE_TOKEN`. The built-in `GITHUB_TOKEN` cannot be used, because it cannot trigger workflows or edit files under `.github/workflows`. Create a fine-grained personal access token limited to this repository, with read and write access to Contents, Issues, Pull requests and Workflows (and read access to Commit statuses and Metadata), and save it under **Settings → Secrets and variables → Actions**. Without it the workflow fails at the Renovate step and nothing else is affected.

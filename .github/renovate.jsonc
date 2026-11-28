@@ -16,12 +16,24 @@
     {
       "matchUpdateTypes": ["major"],
       "groupName": "major dependencies"
+    },
+    // Home Assistant is pinned together with its test package, so they move as one.
+    {
+      "matchPackageNames": ["pytest-homeassistant", "homeassistant"],
+      "groupName": "home-assistant test stack"
+    },
+    // Last, so it wins: requirements-test.txt is the minimum-version test leg. It must
+    // equal "homeassistant" in hacs.json, so it only changes when that does, by hand.
+    {
+      "matchFileNames": ["requirements-test.txt"],
+      "enabled": false
     }
   ]
   // Not managed by Renovate, on purpose:
-  //  - manifest.json "requirements": a lower bound for users (websockets>=12.0),
+  //  - manifest.json "requirements": a lower bound for users (websockets>=15.0.1),
   //    not a pin to keep current.
-  //  - hacs.json "homeassistant": the minimum supported Home Assistant version.
+  //  - hacs.json "homeassistant" and requirements-test.txt: the minimum supported
+  //    Home Assistant version and the test leg that verifies it.
   //  - actions pinned to a branch (home-assistant/actions/hassfest@master,
   //    hacs/action@main) follow upstream's recommended usage.
 }

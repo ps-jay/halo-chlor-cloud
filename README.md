@@ -576,11 +576,19 @@ python -m pip install -r requirements-test.txt
 python -m pytest
 ```
 
-The Validate workflow runs the same tests, a compile check, `hassfest` and the HACS validator on every pull request.
+The Validate workflow runs the same tests, a lint job, a compile check, `hassfest` and the HACS validator on every pull request.
+
+The lint job runs `yamllint --strict` with the default rules (every YAML file starts with `---`) and `actionlint` on the workflows. To run it locally:
+
+```bash
+python -m pip install -r requirements-lint.txt
+yamllint --strict .
+actionlint
+```
 
 ### Dependency updates
 
-[Renovate](https://docs.renovatebot.com/) keeps the GitHub Actions and the pinned test dependencies current. The `Renovate` workflow runs weekly (Thursday, 12:00 Melbourne time) and on demand, and is configured by `.github/renovate.jsonc`:
+[Renovate](https://docs.renovatebot.com/) keeps the GitHub Actions and the pinned test and lint dependencies current. The `Renovate` workflow runs weekly (Thursday, 12:00 Melbourne time) and on demand, and is configured by `.github/renovate.jsonc`:
 
 - Minor, patch and digest updates are grouped into one pull request and merged automatically once the Validate workflow passes.
 - Major updates are grouped into a separate pull request and are never merged automatically.

@@ -1,6 +1,8 @@
+---
 write_equipment_timer:
   name: Write Equipment Timer
-  description: Configure an equipment timer slot (8 slots per season, 2 seasons).
+  description: >-
+    Configure an equipment timer slot (8 slots per season, 2 seasons).
   fields:
     device_id:
       name: Device

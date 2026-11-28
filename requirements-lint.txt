@@ -1,0 +1,4 @@
+# Linters run by the lint job in the Validate workflow.
+# Pinned exactly so Renovate can update them; ranges are never changed.
+yamllint==1.38.0
+actionlint-py==1.7.12.25

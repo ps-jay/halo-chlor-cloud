@@ -6,6 +6,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # Matches a JSON string (kept) or a // or /* */ comment (dropped).
@@ -30,16 +32,17 @@ def test_major_updates_are_never_automerged():
             assert not rule.get("automerge"), "major updates need a human"
 
 
-def test_test_requirements_are_pinned_exactly():
+@pytest.mark.parametrize("name", ["requirements-test.txt", "requirements-lint.txt"])
+def test_requirements_are_pinned_exactly(name):
     """Renovate never changes a range such as pytest>=8, so it must be pinned."""
     lines = [
         line.strip()
-        for line in (ROOT / "requirements-test.txt").read_text().splitlines()
+        for line in (ROOT / name).read_text().splitlines()
         if line.strip() and not line.lstrip().startswith("#")
     ]
-    assert lines, "expected test requirements"
+    assert lines, f"expected requirements in {name}"
     unpinned = [line for line in lines if not re.fullmatch(r"[A-Za-z0-9_.\-]+==[0-9][^\s]*", line)]
-    assert not unpinned, f"requirements-test.txt entries Renovate cannot update: {unpinned}"
+    assert not unpinned, f"{name} entries Renovate cannot update: {unpinned}"
 
 
 def test_renovate_workflow_uses_a_dedicated_token_not_github_token():

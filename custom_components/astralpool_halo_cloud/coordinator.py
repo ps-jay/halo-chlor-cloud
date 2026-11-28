@@ -130,8 +130,8 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         # client, but the default coordinator path should stay near-release.
         self._entry = entry
         self._shutdown_event = asyncio.Event()
-        self._connection_task: asyncio.Task | None = None
-        self._startup_task: asyncio.Task | None = None
+        self._connection_task: asyncio.Task[None] | None = None
+        self._startup_task: asyncio.Task[None] | None = None
         self._started_listener: CALLBACK_TYPE | None = None
         self._connect_lock = asyncio.Lock()
         self._wake_event = asyncio.Event()

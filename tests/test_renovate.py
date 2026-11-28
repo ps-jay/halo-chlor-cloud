@@ -24,7 +24,9 @@ def test_major_updates_are_never_automerged():
             assert not rule.get("automerge"), "major updates need a human"
 
 
-@pytest.mark.parametrize("name", ["requirements-test.txt", "requirements-test-latest.txt", "requirements-lint.txt"])
+@pytest.mark.parametrize(
+    "name", ["requirements-test.txt", "requirements-test-latest.txt", "requirements-lint.txt", "requirements-mypy.txt"]
+)
 def test_requirements_are_pinned_exactly(name):
     """Renovate never changes a range such as pytest>=8, so it must be pinned."""
     lines = [line.strip() for line in (ROOT / name).read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]

@@ -16,8 +16,8 @@ from typing import Any
 
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import callback
-from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers.selector import selector
 
 from .const import (
@@ -98,7 +98,7 @@ class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Return the options flow handler."""
         return AstralPoolHaloCloudOptionsFlow()
 
-    async def async_step_user(self, user_input: dict[str, str] | None = None) -> FlowResult:
+    async def async_step_user(self, user_input: dict[str, str] | None = None) -> ConfigFlowResult:
         """Ask for the controller's cloud credentials and check them by logging in."""
         errors: dict[str, str] = {}
 
@@ -134,11 +134,11 @@ class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> FlowResult:
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
         """The cloud rejected the stored credentials: ask for new ones."""
         return await self.async_step_reauth_confirm()
 
-    async def async_step_reauth_confirm(self, user_input: dict[str, str] | None = None) -> FlowResult:
+    async def async_step_reauth_confirm(self, user_input: dict[str, str] | None = None) -> ConfigFlowResult:
         """Ask for a new username and password for the same chlorinator."""
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
@@ -161,7 +161,7 @@ class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             description_placeholders={"name": entry.title, "serial_number": entry.data[CONF_SERIAL_NUMBER]},
         )
 
-    async def async_step_device_details(self, user_input: dict[str, str] | None = None) -> FlowResult:
+    async def async_step_device_details(self, user_input: dict[str, str] | None = None) -> ConfigFlowResult:
         """Capture the Home Assistant device name and optional area."""
         errors: dict[str, str] = {}
         assert self._serial_number is not None
@@ -191,7 +191,7 @@ class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             description_placeholders={"serial_number": self._serial_number},
         )
 
-    async def _async_create_config_entry(self) -> FlowResult:
+    async def _async_create_config_entry(self) -> ConfigFlowResult:
         """Create the final config entry once all details are known."""
         assert self._serial_number is not None
         assert self._username is not None
@@ -230,7 +230,7 @@ def _number(minimum: int, maximum: int, step: int, unit: str) -> Any:
 class AstralPoolHaloCloudOptionsFlow(config_entries.OptionsFlow):
     """Connection options for AstralPool Halo Cloud."""
 
-    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Edit how the integration holds the cloud session."""
         options = self.config_entry.options
 

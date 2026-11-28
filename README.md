@@ -548,7 +548,7 @@ python -m pytest
 
 It needs Python 3.14.2 or newer, which Home Assistant 2026.11 requires. Installing Home Assistant takes about a minute and the tests then take under a minute (measured locally). `pytest.ini` disables the `respx` plugin, because Home Assistant 2026.11 aliases `httpx` on import and `respx` imports it first.
 
-The Validate workflow runs the tests on both versions, a lint job, a compile check, `hassfest` and the HACS validator on every pull request.
+The Validate workflow runs the tests on both versions, a lint job, a type-check job, a compile check, `hassfest` and the HACS validator on every pull request.
 
 The lint job runs `yamllint --strict` with the default rules (every YAML file starts with `---`), `actionlint` on the workflows, and `ruff` for Python: `ruff check` for linting and `ruff format` for formatting, at a line length of 140. The rules are chosen explicitly in `pyproject.toml`. To run it locally:
 
@@ -559,6 +559,15 @@ actionlint
 ruff check .
 ruff format --check --diff .   # drop --check --diff to apply the formatting
 ```
+
+The `mypy` job type-checks `custom_components` in `--strict` mode, the Home Assistant core standard, against the real Home Assistant types of both the minimum and the latest version, like the tests. mypy is pinned in `requirements-mypy.txt` and configured in `pyproject.toml`. Home Assistant installs `probatio` as `voluptuous` when it starts, which mypy cannot see, so `typings/voluptuous` makes the two resolve to the same thing. To run it locally:
+
+```bash
+python -m pip install -r requirements-test-latest.txt -r requirements-mypy.txt    # or requirements-test.txt
+mypy
+```
+
+A `# type: ignore` must name the error it silences (`# type: ignore[assignment]`) and say why.
 
 The formatting commits are listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` to have `git blame` skip them.
 

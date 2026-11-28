@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import slugify
 
@@ -15,7 +16,7 @@ class HaloCloudEntity(CoordinatorEntity[HaloCloudCoordinator]):
 
     _attr_has_entity_name = True
 
-    def __init__(self, coordinator: HaloCloudCoordinator, description) -> None:
+    def __init__(self, coordinator: HaloCloudCoordinator, description: EntityDescription) -> None:
         """Initialise the entity."""
         super().__init__(coordinator)
         self.entity_description = description
@@ -35,7 +36,9 @@ class HaloCloudEntity(CoordinatorEntity[HaloCloudCoordinator]):
             manufacturer="AstralPool",
             model="Halo Chlorinator",
         )
-        self._attr_name = description.name
+        # description.name may be UNDEFINED, which Entity._name_internal accepts, but
+        # Home Assistant annotates _attr_name without it.
+        self._attr_name = description.name  # type: ignore[assignment]
         self._attr_object_id = f"{device_slug}_{description.key}"
         self._attr_unique_id = f"{serial_number}_{description.key}"
 

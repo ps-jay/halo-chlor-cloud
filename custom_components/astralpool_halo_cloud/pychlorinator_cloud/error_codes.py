@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from .websocket_client import ChlorinatorLiveData
 
 
 @dataclass(frozen=True)
@@ -635,7 +638,7 @@ ERROR_MESSAGE_OPTIONS: Final[tuple[str, ...]] = (
 )
 
 
-def error_info_attributes(data: object) -> dict[str, object]:
+def error_info_attributes(data: ChlorinatorLiveData) -> dict[str, object]:
     """Return vendor decoded controller notice details."""
     return {
         "severity": data.error_severity,
@@ -646,7 +649,7 @@ def error_info_attributes(data: object) -> dict[str, object]:
     }
 
 
-def controller_notice_active(data: object) -> bool | None:
+def controller_notice_active(data: ChlorinatorLiveData) -> bool | None:
     """Return whether any controller notice is present."""
     raw_code = data.salt_error_raw
     if raw_code is None:
@@ -654,6 +657,6 @@ def controller_notice_active(data: object) -> bool | None:
     return raw_code != 0
 
 
-def controller_fault_active(data: object) -> bool:
+def controller_fault_active(data: ChlorinatorLiveData) -> bool:
     """Return whether the current controller notice is a fault."""
     return data.error_severity == "Fault"

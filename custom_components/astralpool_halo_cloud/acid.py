@@ -14,6 +14,7 @@ pump-seconds conversion and no acid pump dose rate is needed.
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -31,14 +32,14 @@ class AcidReservoirTracker:
 
     def __init__(self, hass: HomeAssistant, entry_id: str) -> None:
         self._hass = hass
-        self._store: Store = Store(
+        self._store: Store[dict[str, Any]] = Store(
             hass,
             _STORE_VERSION,
             f"astralpool_halo_cloud_acid_{entry_id}",
         )
         self.bottle_size_l: float = DEFAULT_BOTTLE_LITRES
         self.remaining_ml: float = DEFAULT_BOTTLE_LITRES * 1000.0
-        self.last_refill: Any | None = None  # aware datetime
+        self.last_refill: datetime | None = None  # aware
 
         # Last raw 0x0259 daily counter (millilitres) seen, to compute deltas.
         self._last_dosing_today: int | None = None

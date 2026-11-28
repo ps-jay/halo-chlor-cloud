@@ -5,7 +5,8 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from decimal import Decimal
+from typing import Any, cast
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -24,12 +25,15 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.typing import StateType
 
 from .const import DOMAIN
 from .coordinator import HaloCloudCoordinator
 from .entity import HaloCloudEntity
 from .pychlorinator_cloud.error_codes import ERROR_MESSAGE_OPTIONS, error_info_attributes
 from .pychlorinator_cloud.websocket_client import ChlorinatorLiveData
+
+type NativeValue = StateType | dt.date | dt.datetime | Decimal
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -511,8 +515,8 @@ def _valve_display_name(data: ChlorinatorLiveData, slot: int) -> str | None:
 def _equipment_name_value(kind: str, slot: int) -> Callable[[ChlorinatorLiveData], str | None]:
     """Return equipment-name sensor state for a GPO or valve slot."""
     if kind == "valve":
-        return lambda data, slot=slot: _valve_display_name(data, slot)
-    return lambda data, slot=slot: data.gpo_names.get(slot)
+        return lambda data: _valve_display_name(data, slot)
+    return lambda data: data.gpo_names.get(slot)
 
 
 def _equipment_name_description(kind: str, slot: int) -> HaloSensorEntityDescription:
@@ -1298,7 +1302,7 @@ ACID_SENSOR_SPECS: tuple[tuple[SensorEntityDescription, Callable[[HaloCloudCoord
             state_class=SensorStateClass.MEASUREMENT,
             entity_category=EntityCategory.DIAGNOSTIC,
         ),
-        lambda c: round(c.acid.avg_daily_ml(), 0) if c.acid.avg_daily_ml() is not None else None,
+        lambda c: round(avg, 0) if (avg := c.acid.avg_daily_ml()) is not None else None,
     ),
     (
         SensorEntityDescription(
@@ -1342,8 +1346,8 @@ class HaloCloudAcidSensor(HaloCloudEntity, SensorEntity):
         return True
 
     @property
-    def native_value(self):
-        return self._acid_value_fn(self.coordinator)
+    def native_value(self) -> NativeValue:
+        return cast("NativeValue", self._acid_value_fn(self.coordinator))
 
 
 class HaloCloudSensor(HaloCloudEntity, SensorEntity):
@@ -1391,11 +1395,11 @@ class HaloCloudSensor(HaloCloudEntity, SensorEntity):
         return True
 
     @property
-    def native_value(self):
+    def native_value(self) -> NativeValue:
         """Return the sensor value."""
         if self.coordinator.data is None:
             return None
-        value = self.entity_description.value_fn(self.coordinator.data)
+        value = cast("NativeValue", self.entity_description.value_fn(self.coordinator.data))
         if self.entity_description.key == "pump_speed":
             # Surface the configured manual speed regardless of mode; the
             # controller defaults to this speed during Auto-Sanitising and

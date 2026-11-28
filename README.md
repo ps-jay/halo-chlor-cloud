@@ -544,20 +544,3 @@ It also depends on Home Assistant and HACS for the integration and distribution 
 ## License
 
 This project is licensed under the [MIT License](LICENSE). The licence keeps the original copyright of Rob M, the author of the upstream project this repository is forked from, alongside the copyright of this fork's maintainer.
-
-## Final Warning
-
-> [!CAUTION]
-> **This is a cut-down fork, kept small for one particular setup. If you are not sure it suits yours, use [Rob Markoski's original integration](https://github.com/robmarkoski/pychlorinator-cloud) instead.**
->
-> It reads the controller's state and offers only a handful of controls. Most of the original's controls and extras have been removed (see [About this fork](#about-this-fork)), and it has no Lovelace cards of its own. **It is built for a Halo Chlor on its own, and does not support the Halo Hub or Halo Xpand expansion modules**, which add heater, valve, extra pump and outlet control. Some readings that normally come from equipment like that still appear (heater, valve and relay sensors). On the author's unit a Viron Connect 10 appears to take the place of the Hub and Xpand, and the Halo reads some values from it, such as valve positions. See [Equipment attached to the Halo Chlor](#equipment-attached-to-the-halo-chlor). If you have either, this fork is not for you. If you want any of the removed features, start from the original.
->
-> It uses an unofficial, reverse-engineered cloud protocol, so it may stop working at any time. There is no stability promise, no warranty, and no vendor support path.
->
-> **This fork requires Halo Chlor firmware `2.7` or newer.** Older firmware is not supported. Controller variants, regions, and accessory combinations are untested.
->
-> **If your firmware allows it, a BLE-based integration is the better choice.** The cloud path is contended, brittle, depends on internet access, and depends on Astral's servers. Firmware `2.7` and newer blocks third-party BLE pairing, so the cloud is the only route there.
->
-> **DO NOT run this integration and a BLE integration against the same chlorinator at the same time. Pick one.** Running both can cause cloud disconnects, BLE pairing failures, and unpredictable controller state.
->
-> This project is unofficial, reverse-engineered, not affiliated with AstralPool, Astral, Fluidra, or Astral Labs, and may stop working whenever the vendor backend changes.

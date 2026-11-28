@@ -58,13 +58,9 @@ def validate_ph_setpoint(value: float) -> float:
 
     normalized = float(value)
     if not _is_tenth_step(normalized):
-        raise SetpointValidationError(
-            "pH setpoint must be representable in 0.1 increments"
-        )
+        raise SetpointValidationError("pH setpoint must be representable in 0.1 increments")
     if not PH_SETPOINT_MIN <= normalized <= PH_SETPOINT_MAX:
-        raise SetpointValidationError(
-            f"pH setpoint must be between {PH_SETPOINT_MIN:.1f} and {PH_SETPOINT_MAX:.1f}"
-        )
+        raise SetpointValidationError(f"pH setpoint must be between {PH_SETPOINT_MIN:.1f} and {PH_SETPOINT_MAX:.1f}")
     return round(normalized, 1)
 
 
@@ -76,9 +72,7 @@ def validate_orp_setpoint(value: int) -> int:
     if not isinstance(value, int):
         raise SetpointValidationError("ORP setpoint must be an integer in millivolts")
     if not ORP_SETPOINT_MIN_MV <= value <= ORP_SETPOINT_MAX_MV:
-        raise SetpointValidationError(
-            f"ORP setpoint must be between {ORP_SETPOINT_MIN_MV} and {ORP_SETPOINT_MAX_MV} mV"
-        )
+        raise SetpointValidationError(f"ORP setpoint must be between {ORP_SETPOINT_MIN_MV} and {ORP_SETPOINT_MAX_MV} mV")
     return value
 
 

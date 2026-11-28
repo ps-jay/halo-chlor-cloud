@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from homeassistant.components.sensor import (    
+from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
@@ -25,12 +25,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .pychlorinator_cloud.error_codes import ERROR_MESSAGE_OPTIONS, error_info_attributes
-from .pychlorinator_cloud.websocket_client import ChlorinatorLiveData
-
 from .const import DOMAIN
 from .coordinator import HaloCloudCoordinator
 from .entity import HaloCloudEntity
+from .pychlorinator_cloud.error_codes import ERROR_MESSAGE_OPTIONS, error_info_attributes
+from .pychlorinator_cloud.websocket_client import ChlorinatorLiveData
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -49,19 +48,31 @@ class HaloSensorEntityDescription(SensorEntityDescription):
 _STATUS_FRIENDLY: dict[str, str] = {
     "None": "Unknown",
     # pH
-    "PHIsGreen": "Balanced", "PHWasGreen": "Balanced",
-    "PHIsYellow": "Marginal", "PHWasYellow": "Marginal",
-    "PHIsRed": "Out of range", "PHWasRed": "Out of range",
-    "PHIsLow": "Low", "PHWasLow": "Low",
-    "PHIsOK": "OK", "PHWasOK": "OK",
-    "PHIsHigh": "High", "PHWasHigh": "High",
+    "PHIsGreen": "Balanced",
+    "PHWasGreen": "Balanced",
+    "PHIsYellow": "Marginal",
+    "PHWasYellow": "Marginal",
+    "PHIsRed": "Out of range",
+    "PHWasRed": "Out of range",
+    "PHIsLow": "Low",
+    "PHWasLow": "Low",
+    "PHIsOK": "OK",
+    "PHWasOK": "OK",
+    "PHIsHigh": "High",
+    "PHWasHigh": "High",
     # chlorine / ORP
-    "ORPIsGreen": "Balanced", "ORPWasGreen": "Balanced",
-    "ORPIsYellow": "Marginal", "ORPWasYellow": "Marginal",
-    "ORPIsRed": "Out of range", "ORPWasRed": "Out of range",
-    "ChlorineIsLow": "Low", "ChlorineWasLow": "Low",
-    "ChlorineIsOK": "OK", "ChlorineWasOK": "OK",
-    "ChlorineIsHigh": "High", "ChlorineWasHigh": "High",
+    "ORPIsGreen": "Balanced",
+    "ORPWasGreen": "Balanced",
+    "ORPIsYellow": "Marginal",
+    "ORPWasYellow": "Marginal",
+    "ORPIsRed": "Out of range",
+    "ORPWasRed": "Out of range",
+    "ChlorineIsLow": "Low",
+    "ChlorineWasLow": "Low",
+    "ChlorineIsOK": "OK",
+    "ChlorineWasOK": "OK",
+    "ChlorineIsHigh": "High",
+    "ChlorineWasHigh": "High",
 }
 _STATUS_FRIENDLY_OPTIONS = ["Unknown", "Balanced", "OK", "Marginal", "Low", "High", "Out of range"]
 
@@ -294,11 +305,7 @@ def _slot_descriptor(
     if not equipment_keys:
         return "Unconfigured"
 
-    label_by_key = {
-        item["key"]: item.get("label") or item["key"]
-        for item in catalog
-        if isinstance(item.get("key"), str)
-    }
+    label_by_key = {item["key"]: item.get("label") or item["key"] for item in catalog if isinstance(item.get("key"), str)}
     labels = [
         str(
             label_by_key.get(
@@ -318,10 +325,7 @@ def _slot_descriptors(
     spa_selection: bool = False,
 ) -> dict[str, str]:
     """Return descriptors keyed by string slot_index in timer-slot order."""
-    return {
-        str(slot_index): _slot_descriptor(slot, catalog, spa_selection=spa_selection)
-        for slot_index, slot in sorted(slots.items())
-    }
+    return {str(slot_index): _slot_descriptor(slot, catalog, spa_selection=spa_selection) for slot_index, slot in sorted(slots.items())}
 
 
 def _timer_summary_attributes(data: ChlorinatorLiveData) -> dict[str, object]:
@@ -336,36 +340,21 @@ def _timer_summary_attributes(data: ChlorinatorLiveData) -> dict[str, object]:
     - `refresh_command_cmd_id`: lets the card surface the refresh button
     - `slot_labels`: per-slot "Timer N" labels matching the vendor app
     """
-    if (
-        not data.timer_configs
-        and data.timer_season is None
-        and data.equipment_timer_slots is None
-    ):
+    if not data.timer_configs and data.timer_season is None and data.equipment_timer_slots is None:
         return {}
 
-    winter_slots = [
-        data.timer_configs_winter[index] for index in sorted(data.timer_configs_winter)
-    ]
-    summer_slots = [
-        data.timer_configs_summer[index] for index in sorted(data.timer_configs_summer)
-    ]
+    winter_slots = [data.timer_configs_winter[index] for index in sorted(data.timer_configs_winter)]
+    summer_slots = [data.timer_configs_summer[index] for index in sorted(data.timer_configs_summer)]
     timer_config_last_seen = data.cmd_last_seen.get(0x0193)
     slot_count = data.equipment_timer_slots or 8
     restored = bool(getattr(data, "timer_summary_restored", False))
-    restored_equipment_catalog = getattr(
-        data, "timer_summary_restored_equipment_catalog", None
-    )
+    restored_equipment_catalog = getattr(data, "timer_summary_restored_equipment_catalog", None)
     restored_slot_labels = getattr(data, "timer_summary_restored_slot_labels", None)
-    slot_labels = {
-        str(slot_index): f"Timer {slot_index + 1}"
-        for slot_index in range(slot_count)
-    }
+    slot_labels = {str(slot_index): f"Timer {slot_index + 1}" for slot_index in range(slot_count)}
     if restored and isinstance(restored_slot_labels, dict):
         slot_labels = restored_slot_labels
     equipment_catalog = (
-        restored_equipment_catalog
-        if restored and isinstance(restored_equipment_catalog, list)
-        else _equipment_catalog(data)
+        restored_equipment_catalog if restored and isinstance(restored_equipment_catalog, list) else _equipment_catalog(data)
     )
     return {
         "season": data.timer_season,
@@ -380,14 +369,8 @@ def _timer_summary_attributes(data: ChlorinatorLiveData) -> dict[str, object]:
         "summer_slot_count_seen": len(data.timer_configs_summer),
         "winter_slots": winter_slots,
         "summer_slots": summer_slots,
-        "winter_light_slots": [
-            data.timer_configs_light_winter[i]
-            for i in sorted(data.timer_configs_light_winter)
-        ],
-        "summer_light_slots": [
-            data.timer_configs_light_summer[i]
-            for i in sorted(data.timer_configs_light_summer)
-        ],
+        "winter_light_slots": [data.timer_configs_light_winter[i] for i in sorted(data.timer_configs_light_winter)],
+        "summer_light_slots": [data.timer_configs_light_summer[i] for i in sorted(data.timer_configs_light_summer)],
         "lighting_zone_names": dict(data.light_zone_names or {}),
         "slot_labels": slot_labels,
         "slot_descriptors": _slot_descriptors(
@@ -406,9 +389,7 @@ def _timer_summary_attributes(data: ChlorinatorLiveData) -> dict[str, object]:
             spa_selection=bool(data.spa_selection),
         ),
         "equipment_catalog": equipment_catalog,
-        "timer_config_last_seen": (
-            timer_config_last_seen.isoformat() if timer_config_last_seen else None
-        ),
+        "timer_config_last_seen": (timer_config_last_seen.isoformat() if timer_config_last_seen else None),
         "restored": restored,
         "restored_from_at": getattr(data, "timer_summary_restored_from", None),
     }
@@ -527,9 +508,7 @@ def _valve_display_name(data: ChlorinatorLiveData, slot: int) -> str | None:
     return data.valve_names.get(slot)
 
 
-def _equipment_name_value(
-    kind: str, slot: int
-) -> Callable[[ChlorinatorLiveData], str | None]:
+def _equipment_name_value(kind: str, slot: int) -> Callable[[ChlorinatorLiveData], str | None]:
     """Return equipment-name sensor state for a GPO or valve slot."""
     if kind == "valve":
         return lambda data, slot=slot: _valve_display_name(data, slot)
@@ -852,11 +831,7 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         options=["None", "Manual", "Automatic"],
         entity_category=EntityCategory.DIAGNOSTIC,
         restore_on_startup=True,
-        value_fn=lambda data: (
-            data.ph_control_type
-            if data.ph_control_type in ("None", "Manual", "Automatic")
-            else None
-        ),
+        value_fn=lambda data: data.ph_control_type if data.ph_control_type in ("None", "Manual", "Automatic") else None,
     ),
     HaloSensorEntityDescription(
         key="chlorine_control_type",
@@ -866,11 +841,7 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         options=["None", "Manual", "Automatic"],
         entity_category=EntityCategory.DIAGNOSTIC,
         restore_on_startup=True,
-        value_fn=lambda data: (
-            data.chlorine_control_type
-            if data.chlorine_control_type in ("None", "Manual", "Automatic")
-            else None
-        ),
+        value_fn=lambda data: data.chlorine_control_type if data.chlorine_control_type in ("None", "Manual", "Automatic") else None,
     ),
     HaloSensorEntityDescription(
         key="ph_setpoint",
@@ -918,10 +889,7 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         restore_on_startup=True,
         value_fn=lambda data: (
-            data.acid_dosing_hold_minutes
-            if data.acid_dosing_hold_remaining_seconds
-            and data.acid_dosing_hold_remaining_seconds > 0
-            else 0
+            data.acid_dosing_hold_minutes if data.acid_dosing_hold_remaining_seconds and data.acid_dosing_hold_remaining_seconds > 0 else 0
         ),
     ),
     HaloSensorEntityDescription(
@@ -1078,11 +1046,7 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         icon="mdi:radiator",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.heater_message,
-        attributes_fn=lambda data: (
-            {"detail": data.heater_message_detail}
-            if data.heater_message_detail
-            else {}
-        ),
+        attributes_fn=lambda data: {"detail": data.heater_message_detail} if data.heater_message_detail else {},
     ),
     HaloSensorEntityDescription(
         key="solar_roof_temperature",
@@ -1288,18 +1252,13 @@ async def async_setup_entry(
         )
         for description in SENSOR_DESCRIPTIONS
     )
-    async_add_entities(
-        HaloCloudAcidSensor(coordinator, description, value_fn)
-        for description, value_fn in ACID_SENSOR_SPECS
-    )
+    async_add_entities(HaloCloudAcidSensor(coordinator, description, value_fn) for description, value_fn in ACID_SENSOR_SPECS)
 
 
 # Acid reservoir sensors — HA-side derived values from the AcidReservoirTracker
 # (see acid.py). value_fn receives the coordinator so it can read both the
 # tracker and live client data (for "used today").
-ACID_SENSOR_SPECS: tuple[
-    tuple[SensorEntityDescription, Callable[[HaloCloudCoordinator], object]], ...
-] = (
+ACID_SENSOR_SPECS: tuple[tuple[SensorEntityDescription, Callable[[HaloCloudCoordinator], object]], ...] = (
     (
         SensorEntityDescription(
             key="acid_remaining",
@@ -1339,9 +1298,7 @@ ACID_SENSOR_SPECS: tuple[
             state_class=SensorStateClass.MEASUREMENT,
             entity_category=EntityCategory.DIAGNOSTIC,
         ),
-        lambda c: (
-            round(c.acid.avg_daily_ml(), 0) if c.acid.avg_daily_ml() is not None else None
-        ),
+        lambda c: round(c.acid.avg_daily_ml(), 0) if c.acid.avg_daily_ml() is not None else None,
     ),
     (
         SensorEntityDescription(
@@ -1398,10 +1355,7 @@ class HaloCloudSensor(HaloCloudEntity, SensorEntity):
     @property
     def available(self) -> bool:
         if not super().available:
-            if (
-                not self.entity_description.restore_on_startup
-                or not self._restored_on_startup
-            ):
+            if not self.entity_description.restore_on_startup or not self._restored_on_startup:
                 return False
             restored_value = self.entity_description.value_fn(self.coordinator.data)
             return restored_value is not None
@@ -1459,10 +1413,7 @@ class HaloCloudSensor(HaloCloudEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, object] | None:
         """Return optional extra state attributes."""
-        if (
-            self.coordinator.data is None
-            or self.entity_description.attributes_fn is None
-        ):
+        if self.coordinator.data is None or self.entity_description.attributes_fn is None:
             return None
         attributes = self.entity_description.attributes_fn(self.coordinator.data)
         return attributes or None
@@ -1504,7 +1455,7 @@ class HaloCloudRestoringSensor(HaloCloudSensor, RestoreEntity):
         for field_name, converter in assignments:
             try:
                 restored_value = converter(state)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 return
             setattr(self.coordinator.data, field_name, restored_value)
         if assignments:
@@ -1526,7 +1477,7 @@ class HaloCloudRestoringSensor(HaloCloudSensor, RestoreEntity):
                     continue
                 try:
                     slot_index = int(raw_slot_index)
-                except (TypeError, ValueError):
+                except TypeError, ValueError:
                     continue
                 restored_slots[slot_index] = dict(slot)
             return restored_slots
@@ -1558,18 +1509,14 @@ class HaloCloudRestoringSensor(HaloCloudSensor, RestoreEntity):
             data.timer_profile_index = profile_index
 
         equipment_timer_slots = attrs.get("equipment_timer_slots")
-        if isinstance(equipment_timer_slots, int) and not isinstance(
-            equipment_timer_slots, bool
-        ):
+        if isinstance(equipment_timer_slots, int) and not isinstance(equipment_timer_slots, bool):
             data.equipment_timer_slots = equipment_timer_slots
 
         last_seen_iso = attrs.get("timer_config_last_seen")
         parsed_last_seen: dt.datetime | None = None
         if isinstance(last_seen_iso, str):
             try:
-                parsed_last_seen = dt.datetime.fromisoformat(
-                    last_seen_iso.replace("Z", "+00:00")
-                )
+                parsed_last_seen = dt.datetime.fromisoformat(last_seen_iso.replace("Z", "+00:00"))
             except ValueError:
                 parsed_last_seen = None
         if parsed_last_seen is not None:
@@ -1577,22 +1524,14 @@ class HaloCloudRestoringSensor(HaloCloudSensor, RestoreEntity):
 
         equipment_catalog = attrs.get("equipment_catalog")
         if isinstance(equipment_catalog, list):
-            data.timer_summary_restored_equipment_catalog = [
-                dict(item) for item in equipment_catalog if isinstance(item, dict)
-            ]
+            data.timer_summary_restored_equipment_catalog = [dict(item) for item in equipment_catalog if isinstance(item, dict)]
 
         slot_labels = attrs.get("slot_labels")
         if isinstance(slot_labels, dict):
-            data.timer_summary_restored_slot_labels = {
-                str(key): str(value)
-                for key, value in slot_labels.items()
-                if isinstance(value, str)
-            }
+            data.timer_summary_restored_slot_labels = {str(key): str(value) for key, value in slot_labels.items() if isinstance(value, str)}
 
         restored_any = bool(winter_slots or summer_slots or fallback_slots)
         if restored_any:
             data.timer_summary_restored = True
-            data.timer_summary_restored_from = (
-                last_seen_iso if isinstance(last_seen_iso, str) else None
-            )
+            data.timer_summary_restored_from = last_seen_iso if isinstance(last_seen_iso, str) else None
         return restored_any

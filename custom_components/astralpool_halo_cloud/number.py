@@ -13,6 +13,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import CONF_CONNECTION_PAUSE_MINUTES, CONF_TIME_DRIFT_THRESHOLD_MINUTES, DOMAIN
+from .coordinator import HaloCloudCoordinator
+from .entity import HaloCloudEntity
 from .pychlorinator_cloud.setpoints import (
     ORP_SETPOINT_MAX_MV,
     ORP_SETPOINT_MIN_MV,
@@ -22,10 +25,6 @@ from .pychlorinator_cloud.setpoints import (
     SetpointValidationError,
 )
 from .pychlorinator_cloud.websocket_client import ChlorinatorLiveData
-
-from .const import CONF_CONNECTION_PAUSE_MINUTES, CONF_TIME_DRIFT_THRESHOLD_MINUTES, DOMAIN
-from .coordinator import HaloCloudCoordinator
-from .entity import HaloCloudEntity
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -169,10 +168,7 @@ class HaloCloudSetpointNumber(HaloCloudEntity, NumberEntity):
         """Return whether this setpoint is safe to expose for writes."""
         data = self.coordinator.data
         return (
-            super().available
-            and self.coordinator.controls_available
-            and data is not None
-            and self.entity_description.is_supported_fn(data)
+            super().available and self.coordinator.controls_available and data is not None and self.entity_description.is_supported_fn(data)
         )
 
     @property
@@ -192,9 +188,7 @@ class HaloCloudSetpointNumber(HaloCloudEntity, NumberEntity):
         if data is None:
             raise HomeAssistantError("Chlorinator cloud is not connected")
         if not self.entity_description.is_supported_fn(data):
-            raise HomeAssistantError(
-                "This setpoint is not available for the current device state"
-            )
+            raise HomeAssistantError("This setpoint is not available for the current device state")
 
         try:
             async with self.coordinator.async_session() as client:

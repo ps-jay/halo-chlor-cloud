@@ -35,11 +35,7 @@ def test_major_updates_are_never_automerged():
 @pytest.mark.parametrize("name", ["requirements-test.txt", "requirements-lint.txt"])
 def test_requirements_are_pinned_exactly(name):
     """Renovate never changes a range such as pytest>=8, so it must be pinned."""
-    lines = [
-        line.strip()
-        for line in (ROOT / name).read_text().splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    ]
+    lines = [line.strip() for line in (ROOT / name).read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
     assert lines, f"expected requirements in {name}"
     unpinned = [line for line in lines if not re.fullmatch(r"[A-Za-z0-9_.\-]+==[0-9][^\s]*", line)]
     assert not unpinned, f"{name} entries Renovate cannot update: {unpinned}"

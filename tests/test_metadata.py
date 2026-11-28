@@ -32,3 +32,10 @@ def test_hacs_declares_the_minimum_home_assistant_version():
     declared = _load(ROOT / "hacs.json")["homeassistant"]
     assert tuple(int(part) for part in declared.split(".")) >= (2026, 7, 1)
 
+
+def test_websockets_floor_matches_what_home_assistant_ships_and_the_api_used():
+    """The client calls connect(additional_headers=...), added in websockets 14.
+
+    Home Assistant 2026.7 itself requires websockets>=15.0.1, so that is the floor.
+    """
+    assert "websockets>=15.0.1" in _load(INTEGRATION / "manifest.json")["requirements"]

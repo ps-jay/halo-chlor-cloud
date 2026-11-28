@@ -1,0 +1,8 @@
+# Mechanical commits, hidden from git blame. GitHub applies this file
+# automatically; locally run:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format the code with ruff format
+40bde4262ebc147459f125323e79b237f5f165d1
+# Apply ruff's safe lint fixes
+ff69840458fa4582d7f18c18c121c1bda31fc809

@@ -9,12 +9,8 @@ PROTOCOL_VERSION: Final[float] = 0.1
 STUN_SERVER_HOST: Final[str] = "13.211.222.74"
 STUN_SERVER_PORT: Final[int] = 3478
 
-SIGNALLING_WS_URL: Final[str] = (
-    "wss://iot.connectmypool.com.au/halo_p2p/signalling/version_0.6/app"
-)
-SIGNALLING_REST_QUERY_URL: Final[str] = (
-    "https://iot.connectmypool.com.au/halo_p2p/signalling/version_0.6/app/query"
-)
+SIGNALLING_WS_URL: Final[str] = "wss://iot.connectmypool.com.au/halo_p2p/signalling/version_0.6/app"
+SIGNALLING_REST_QUERY_URL: Final[str] = "https://iot.connectmypool.com.au/halo_p2p/signalling/version_0.6/app/query"
 
 P2P_LOCAL_PORT_CLOUD: Final[int] = 64176
 P2P_LOCAL_PORT_LOCAL: Final[int] = 64177

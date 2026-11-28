@@ -48,7 +48,7 @@ def _parse_address_attribute(attr_type: int, value: bytes) -> StunEndpoint:
         raw_ip = addr_bytes[:4]
         if attr_type == _ATTR_XOR_MAPPED_ADDRESS:
             cookie_bytes = struct.pack("!I", _STUN_MAGIC_COOKIE)
-            raw_ip = bytes(a ^ b for a, b in zip(raw_ip, cookie_bytes))
+            raw_ip = bytes(a ^ b for a, b in zip(raw_ip, cookie_bytes, strict=True))
             port ^= _STUN_MAGIC_COOKIE >> 16
         host = str(ipaddress.IPv4Address(raw_ip))
     elif family == 0x02:

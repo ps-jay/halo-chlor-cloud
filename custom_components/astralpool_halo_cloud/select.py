@@ -197,12 +197,7 @@ class HaloModeSelect(HaloCloudEntity, SelectEntity):
     def available(self) -> bool:
         """Only allow control while the cloud session is actively connected."""
         data = self.coordinator.data
-        return (
-            super().available
-            and self.coordinator.controls_available
-            and data is not None
-            and data.mode in self._attr_options
-        )
+        return super().available and self.coordinator.controls_available and data is not None and data.mode in self._attr_options
 
     def __init__(self, coordinator: HaloCloudCoordinator) -> None:
         """Initialise the mode selector."""
@@ -243,12 +238,7 @@ class HaloPumpSpeedSelect(HaloCloudEntity, SelectEntity):
     def available(self) -> bool:
         """Only allow control while the cloud session is actively connected."""
         data = self.coordinator.data
-        return (
-            super().available
-            and self.coordinator.controls_available
-            and data is not None
-            and data.pump_speed in self._attr_options
-        )
+        return super().available and self.coordinator.controls_available and data is not None and data.pump_speed in self._attr_options
 
     def __init__(self, coordinator: HaloCloudCoordinator) -> None:
         """Initialise the pump-speed selector."""
@@ -286,13 +276,7 @@ class HaloActionSelect(HaloCloudEntity, SelectEntity):
     def available(self) -> bool:
         """Only allow control while the cloud session is actively connected."""
         data = self.coordinator.data
-        supported = (
-            data is not None
-            and (
-                self.entity_description.is_supported_fn is None
-                or self.entity_description.is_supported_fn(data)
-            )
-        )
+        supported = data is not None and (self.entity_description.is_supported_fn is None or self.entity_description.is_supported_fn(data))
         return super().available and self.coordinator.controls_available and supported
 
     def __init__(self, coordinator: HaloCloudCoordinator, description: HaloSelectEntityDescription) -> None:
@@ -331,12 +315,7 @@ class HaloAcidDosingSelect(HaloCloudEntity, SelectEntity):
     @property
     def available(self) -> bool:
         data = self.coordinator.data
-        return (
-            super().available
-            and self.coordinator.controls_available
-            and data is not None
-            and data.acid_dosing_state is not None
-        )
+        return super().available and self.coordinator.controls_available and data is not None and data.acid_dosing_state is not None
 
     def __init__(self, coordinator: HaloCloudCoordinator) -> None:
         super().__init__(
@@ -469,11 +448,7 @@ class HaloMaintenancePeriodSelect(HaloCloudEntity, SelectEntity):
     @property
     def available(self) -> bool:
         data = self.coordinator.data
-        return (
-            super().available
-            and self.coordinator.controls_available
-            and data is not None
-        )
+        return super().available and self.coordinator.controls_available and data is not None
 
     @property
     def current_option(self) -> str | None:

@@ -16,37 +16,75 @@ MANUAL_SPEED_ACTIONS = {4: "Low", 5: "Medium", 6: "High"}
 
 # StateCharacteristic3.MainTextValues (info_message / MainText)
 MAIN_TEXT_VALUES = {
-    0: "Off", 1: "Sanitising", 2: "AIModeSanitising", 3: "AIModeSampling",
-    4: "Sampling", 5: "Standby", 6: "PrePurge", 7: "PostPurg",
-    8: "SanitisingUntilFirstTimer", 9: "Filtering", 10: "FilteringAndCleaning",
-    11: "CalibratingSensor", 12: "Backwashing", 13: "PrimingAcidPump",
-    14: "ManualAcidDose", 15: "LowSpeedNoChlorinating", 16: "SanitisingForPeriod",
-    17: "SanitisingAndCleaningForPeriod", 18: "LowTemperatureReducedOutput",
+    0: "Off",
+    1: "Sanitising",
+    2: "AIModeSanitising",
+    3: "AIModeSampling",
+    4: "Sampling",
+    5: "Standby",
+    6: "PrePurge",
+    7: "PostPurg",
+    8: "SanitisingUntilFirstTimer",
+    9: "Filtering",
+    10: "FilteringAndCleaning",
+    11: "CalibratingSensor",
+    12: "Backwashing",
+    13: "PrimingAcidPump",
+    14: "ManualAcidDose",
+    15: "LowSpeedNoChlorinating",
+    16: "SanitisingForPeriod",
+    17: "SanitisingAndCleaningForPeriod",
+    18: "LowTemperatureReducedOutput",
     19: "HeaterCooldownInProgress",
 }
 
 # StateCharacteristic3.SubText1Values (chlorine status)
 SUBTEXT1_CHLORINE = {
-    0: "None", 1: "ORPIsYellow", 2: "ORPWasYellow", 3: "ORPIsGreen",
-    4: "ORPWasGreen", 5: "ORPIsRed", 6: "ORPWasRed", 7: "ChlorineIsLow",
-    8: "ChlorineWasLow", 9: "ChlorineIsOK", 10: "ChlorineWasOK",
-    11: "ChlorineIsHigh", 12: "ChlorineWasHigh",
+    0: "None",
+    1: "ORPIsYellow",
+    2: "ORPWasYellow",
+    3: "ORPIsGreen",
+    4: "ORPWasGreen",
+    5: "ORPIsRed",
+    6: "ORPWasRed",
+    7: "ChlorineIsLow",
+    8: "ChlorineWasLow",
+    9: "ChlorineIsOK",
+    10: "ChlorineWasOK",
+    11: "ChlorineIsHigh",
+    12: "ChlorineWasHigh",
 }
 
 # StateCharacteristic3.SubText2Values (pH status)
 SUBTEXT2_PH = {
-    0: "None", 1: "PHIsYellow", 2: "PHWasYellow", 3: "PHIsGreen",
-    4: "PHWasGreen", 5: "PHIsRed", 6: "PHWasRed", 7: "PHIsLow",
-    8: "PHWasLow", 9: "PHIsOK", 10: "PHWasOK", 11: "PHIsHigh", 12: "PHWasHigh",
+    0: "None",
+    1: "PHIsYellow",
+    2: "PHWasYellow",
+    3: "PHIsGreen",
+    4: "PHWasGreen",
+    5: "PHIsRed",
+    6: "PHWasRed",
+    7: "PHIsLow",
+    8: "PHWasLow",
+    9: "PHIsOK",
+    10: "PHWasOK",
+    11: "PHIsHigh",
+    12: "PHWasHigh",
 }
 
 # StateCharacteristic3.SubText3Values (timer info)
 # Code 0 historically rendered as the bare string "None", which is confusing
 # in HA UI (looks like a missing value). Renamed to "Idle" 2026-05-06.
 SUBTEXT3_TIMER = {
-    0: "Idle", 1: "SanitisingPoolOff", 2: "SanitisingPoolUntil",
-    3: "SanitisingSpaOff", 4: "SanitisingSpaUntil", 5: "SanitisingOff",
-    6: "SanitisingUntil", 7: "PrimingFor", 8: "HeaterCooldownTimeRemaining",
+    0: "Idle",
+    1: "SanitisingPoolOff",
+    2: "SanitisingPoolUntil",
+    3: "SanitisingSpaOff",
+    4: "SanitisingSpaUntil",
+    5: "SanitisingOff",
+    6: "SanitisingUntil",
+    7: "PrimingFor",
+    8: "HeaterCooldownTimeRemaining",
 }
 
 # StateCharacteristic2.FlagsValues from the vendor app decompile.
@@ -171,9 +209,7 @@ def _parse_state(data: bytes) -> dict[str, Any]:
         "pump_is_operating": bool(flags & FLAG_PUMP_ON),
         "cell_is_operating": bool(flags & FLAG_CELL_ON),
         "cell_is_reversed": bool(flags & FLAG_CELL_REVERSED),
-        "sanitising_until_next_timer_tomorrow": bool(
-            flags & FLAG_SANITISING_UNTIL_FIRST_TIMER_TOMORROW
-        ),
+        "sanitising_until_next_timer_tomorrow": bool(flags & FLAG_SANITISING_UNTIL_FIRST_TIMER_TOMORROW),
         "cooling_fan_on": bool(flags & FLAG_COOLING_FAN_ON),
         "light_output_on": bool(flags & FLAG_LIGHT_OUTPUT_ON),
         "dosing_pump_on": bool(flags & FLAG_DOSING_PUMP_ON),
@@ -241,10 +277,7 @@ def _parse_light_state(data: bytes) -> dict[str, Any]:
         return {"type": "light_state", "raw": data.hex(), "error": "too short"}
 
     zone_modes_raw = list(data[0:4])
-    zone_modes = [
-        ZONE_MODE_DECODE.get(mode, f"Unknown({mode})")
-        for mode in zone_modes_raw
-    ]
+    zone_modes = [ZONE_MODE_DECODE.get(mode, f"Unknown({mode})") for mode in zone_modes_raw]
     zone_colours_raw = list(data[4:8])
     zone_state_flags = data[8]
     zone_on = [

@@ -26,9 +26,7 @@ from types import SimpleNamespace
 
 import pytest
 
-INTEGRATION_DIR = (
-    Path(__file__).resolve().parents[1] / "custom_components" / "astralpool_halo_cloud"
-)
+INTEGRATION_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "astralpool_halo_cloud"
 
 NOTIFICATIONS: list[dict] = []
 
@@ -103,7 +101,7 @@ def _install_home_assistant_stubs() -> None:
     _module("homeassistant.helpers")
     _module(
         "homeassistant.helpers.event",
-        async_track_time_interval=lambda *args, **kwargs: (lambda: None),
+        async_track_time_interval=lambda *args, **kwargs: lambda: None,
     )
     _module(
         "homeassistant.helpers.update_coordinator",
@@ -112,7 +110,7 @@ def _install_home_assistant_stubs() -> None:
     _module("homeassistant.helpers.storage", Store=Store)
     dt_util = _module(
         "homeassistant.util.dt",
-        utcnow=lambda: datetime.datetime.now(datetime.timezone.utc),
+        utcnow=lambda: datetime.datetime.now(datetime.UTC),
         parse_datetime=datetime.datetime.fromisoformat,
     )
     _module("homeassistant.util", dt=dt_util)
@@ -151,7 +149,7 @@ class FakeClient:
         if self.connect_errors:
             raise self.connect_errors.pop(0)
         self.data.connected = True
-        self.data.last_update = datetime.datetime.now(datetime.timezone.utc)
+        self.data.last_update = datetime.datetime.now(datetime.UTC)
 
     async def disconnect(self):
         self.disconnects += 1

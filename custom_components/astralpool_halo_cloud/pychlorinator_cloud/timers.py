@@ -224,13 +224,9 @@ def parse_timer_config(data: bytes) -> dict[str, Any]:
         return {"type": "timer_config", "raw": data.hex(), "error": "too short"}
 
     equipment_flags = data[4] | (data[5] << 8)
-    known_equipment = tuple(
-        name for bit, name in TIMER_EQUIPMENT_FLAGS.items() if equipment_flags & bit
-    )
+    known_equipment = tuple(name for bit, name in TIMER_EQUIPMENT_FLAGS.items() if equipment_flags & bit)
     unknown_equipment_flags = tuple(
-        1 << bit
-        for bit in range(16)
-        if equipment_flags & (1 << bit) and not (KNOWN_TIMER_EQUIPMENT_MASK & (1 << bit))
+        1 << bit for bit in range(16) if equipment_flags & (1 << bit) and not (KNOWN_TIMER_EQUIPMENT_MASK & (1 << bit))
     )
     duration, overnight = _duration_minutes(data[7], data[8], data[10], data[11])
 

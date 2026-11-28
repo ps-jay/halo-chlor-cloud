@@ -12,8 +12,9 @@ import ssl
 import struct
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, ClassVar, Literal, Optional
+from typing import Any, ClassVar, Literal
 
 import websockets
 
@@ -24,13 +25,13 @@ from .const import (
     VOMIT_LEGACY_CMD_ID,
     VOMIT_SENTINEL_CMD_ID,
 )
+from .error_codes import ERROR_CODE_TABLE
 from .exceptions import (
     SignallingAuthenticationError,
     SignallingBusyError,
     SignallingError,
     SignallingUnavailableError,
 )
-from .error_codes import ERROR_CODE_TABLE
 from .light_colours import available_light_colours, resolve_light_colour
 from .payload_parsers import parse_data_payload
 from .setpoints import build_setpoint_command
@@ -65,9 +66,7 @@ EQUIPMENT_NAMES = [
     "Relay1",
     "Relay2",
 ]
-EQUIPMENT_ENABLE_MASKS = {
-    name: 1 << index for index, name in enumerate(EQUIPMENT_NAMES)
-}
+EQUIPMENT_ENABLE_MASKS = {name: 1 << index for index, name in enumerate(EQUIPMENT_NAMES)}
 
 
 @dataclass
@@ -82,27 +81,21 @@ class ChlorinatorLiveData:
     access_level: int = 0
     protocol_version: str = ""
     firmware_version: str = ""
-    last_update: Optional[datetime.datetime] = None
+    last_update: datetime.datetime | None = None
     # WiFi link health (from cloud signalling preflight)
     # Self-reported by chlorinator to Astral signalling endpoint.
     # Updated on every connect() preflight availability check.
-    wifi_rssi_dbm: Optional[int] = None
+    wifi_rssi_dbm: int | None = None
 
     # State (cmd 0x0068) — mapped from BLE StateCharacteristic3
-    mode: Optional[str] = None  # Off, ManualOn, Auto
-    pump_speed: Optional[str] = (
-        None  # Manual speed setting: Low, Medium, High (from 0x0324 sub 0x03)
-    )
-    current_operating_speed: Optional[str] = (
-        None  # Conservative runtime readback: Low, Medium, High, AI
-    )
-    timer_pump_speed: Optional[str] = (
-        None  # Live timer/profile speed readback from 0x00CA
-    )
-    timer_pump_speed_code: Optional[int] = None
-    priming_active: Optional[bool] = None
-    priming_countdown: Optional[int] = None
-    priming_phase_code: Optional[int] = None
+    mode: str | None = None  # Off, ManualOn, Auto
+    pump_speed: str | None = None  # Manual speed setting: Low, Medium, High (from 0x0324 sub 0x03)
+    current_operating_speed: str | None = None  # Conservative runtime readback: Low, Medium, High, AI
+    timer_pump_speed: str | None = None  # Live timer/profile speed readback from 0x00CA
+    timer_pump_speed_code: int | None = None
+    priming_active: bool | None = None
+    priming_countdown: int | None = None
+    priming_phase_code: int | None = None
     # Valve state (from 0x0068 byte[12] — bitmask)
     valve_0_active: bool = False
     valve_1_active: bool = False
@@ -116,168 +109,166 @@ class ChlorinatorLiveData:
     cooling_fan_on: bool = False
     dosing_pump_on: bool = False
     ai_mode_active: bool = False
-    ph_measurement: Optional[float] = None
-    ph_control_status: Optional[str] = None  # PHIsGreen, PHIsYellow, etc.
-    chlorine_control_status: Optional[str] = None  # ORPIsGreen, ChlorineIsLow, etc.
-    info_message: Optional[str] = None  # MainText enum
-    error_message: Optional[str] = None  # SubText4ErrorInfo
-    error_severity: Optional[str] = None
-    error_category: Optional[str] = None
-    error_reason: Optional[str] = None
-    error_action: Optional[str] = None
-    timer_info: Optional[str] = None  # SubText3
+    ph_measurement: float | None = None
+    ph_control_status: str | None = None  # PHIsGreen, PHIsYellow, etc.
+    chlorine_control_status: str | None = None  # ORPIsGreen, ChlorineIsLow, etc.
+    info_message: str | None = None  # MainText enum
+    error_message: str | None = None  # SubText4ErrorInfo
+    error_severity: str | None = None
+    error_category: str | None = None
+    error_reason: str | None = None
+    error_action: str | None = None
+    timer_info: str | None = None  # SubText3
     spa_selection: bool = False
-    spa_enabled: Optional[bool] = None
-    orp_mv: Optional[int] = None  # ORP in millivolts
-    water_temperature_c: Optional[float] = None  # precise from 0x0009
-    cell_current_ma: Optional[int] = None
-    cell_level: Optional[int] = None  # RealCelllevel (0-10)
+    spa_enabled: bool | None = None
+    orp_mv: int | None = None  # ORP in millivolts
+    water_temperature_c: float | None = None  # precise from 0x0009
+    cell_current_ma: int | None = None
+    cell_level: int | None = None  # RealCelllevel (0-10)
 
     # Temperature (cmd 0x0009)
-    water_temperature_precise: Optional[float] = None
+    water_temperature_precise: float | None = None
 
     # Statistics (cmd 0x0258 / 0x0259 / 0x025a)
-    highest_ph_measured: Optional[float] = None
-    lowest_ph_measured: Optional[float] = None
-    highest_orp_measured: Optional[int] = None
-    lowest_orp_measured: Optional[int] = None
+    highest_ph_measured: float | None = None
+    lowest_ph_measured: float | None = None
+    highest_orp_measured: int | None = None
+    lowest_orp_measured: int | None = None
     # CellStatistics (cmd 0x0259 — corrected field map 2026-07-06)
-    cell_reversal_count: Optional[int] = None
-    cell_running_hours: Optional[int] = None
-    low_salt_cell_running_hours: Optional[int] = None
-    previous_days_cell_load_percent: Optional[int] = None
+    cell_reversal_count: int | None = None
+    cell_running_hours: int | None = None
+    low_salt_cell_running_hours: int | None = None
+    previous_days_cell_load_percent: int | None = None
     # Acid dosed TODAY in millilitres (firmware 2.7+); resets at controller day
     # rollover. Basis for the HA-side acid reservoir tracking.
-    acid_dosing_ml_today: Optional[int] = None
-    filter_pump_minutes_today: Optional[int] = None
-    stats_flag_byte: Optional[int] = None
-    power_board_runtime_hours: Optional[int] = None
+    acid_dosing_ml_today: int | None = None
+    filter_pump_minutes_today: int | None = None
+    stats_flag_byte: int | None = None
+    power_board_runtime_hours: int | None = None
 
     # Capabilities (cmd 0x0069)
-    ph_control_type: Optional[str] = None
-    chlorine_control_type: Optional[str] = None
-    min_ph_setpoint: Optional[float] = None
-    max_ph_setpoint: Optional[float] = None
-    min_orp_setpoint: Optional[int] = None
-    max_orp_setpoint: Optional[int] = None
-    min_manual_chlorine_setpoint: Optional[int] = None
-    max_manual_chlorine_setpoint: Optional[int] = None
-    min_manual_acid_setpoint: Optional[int] = None
-    max_manual_acid_setpoint: Optional[int] = None
+    ph_control_type: str | None = None
+    chlorine_control_type: str | None = None
+    min_ph_setpoint: float | None = None
+    max_ph_setpoint: float | None = None
+    min_orp_setpoint: int | None = None
+    max_orp_setpoint: int | None = None
+    min_manual_chlorine_setpoint: int | None = None
+    max_manual_chlorine_setpoint: int | None = None
+    min_manual_acid_setpoint: int | None = None
+    max_manual_acid_setpoint: int | None = None
     # Acid dosing capability + pump dose rate (mL/min) from capabilities 0x0069.
-    dosing_capable: Optional[bool] = None
-    acid_pump_size_ml_per_min: Optional[int] = None
+    dosing_capable: bool | None = None
+    acid_pump_size_ml_per_min: int | None = None
 
     # Setpoints (cmd 0x0066 — SetPointCharacteristic)
-    ph_setpoint: Optional[float] = None
-    orp_setpoint: Optional[int] = None
-    pool_chlorine_setpoint: Optional[int] = None
-    acid_setpoint: Optional[int] = None
-    spa_chlorine_setpoint: Optional[int] = None
+    ph_setpoint: float | None = None
+    orp_setpoint: int | None = None
+    pool_chlorine_setpoint: int | None = None
+    acid_setpoint: int | None = None
+    spa_chlorine_setpoint: int | None = None
 
     # Temperature (cmd 0x0009 — TempCharacteristic)
-    board_temperature_c: Optional[float] = None
+    board_temperature_c: float | None = None
 
     # Water volume (cmd 0x0065 — WaterVolumeCharacteristic)
-    pool_volume_l: Optional[int] = None
-    pool_left_filter_l: Optional[int] = None
+    pool_volume_l: int | None = None
+    pool_left_filter_l: int | None = None
 
     # Salt / error raw value (from 0x0068 SubText4ErrorInfo)
-    salt_error_raw: Optional[int] = (
-        None  # Raw error code (702=LowSalt, 701=HighSalt, etc.)
-    )
+    salt_error_raw: int | None = None  # Raw error code (702=LowSalt, 701=HighSalt, etc.)
 
     # Heater (cmd 0x044e — HeaterStateCharacteristic)
-    heater_mode: Optional[str] = None  # Off, On
-    heater_pump_mode: Optional[str] = None  # Off, Auto, On
-    heater_setpoint_c: Optional[int] = None
-    heat_pump_mode: Optional[str] = None  # Cooling, Heating, Auto
-    heater_water_temp_c: Optional[float] = None
+    heater_mode: str | None = None  # Off, On
+    heater_pump_mode: str | None = None  # Off, Auto, On
+    heater_setpoint_c: int | None = None
+    heat_pump_mode: str | None = None  # Cooling, Heating, Auto
+    heater_water_temp_c: float | None = None
     heater_on: bool = False
-    heater_error: Optional[int] = None
+    heater_error: int | None = None
     # Heater status message (HeaterMessageEnum) + diagnostic flags. Previously
     # parsed-but-dropped; now surfaced. heater_message is the vendor's primary
     # "why is the heater doing X" string (Cooldown, ValveInterlock, etc.).
-    heater_message: Optional[str] = None
-    heater_message_detail: Optional[str] = None
-    heater_flame: Optional[bool] = None
-    heater_pressure: Optional[bool] = None
-    heater_gas_valve: Optional[bool] = None
-    heater_lockout: Optional[bool] = None
-    heater_service_required: Optional[bool] = None
-    heater_cooling_available: Optional[bool] = None
+    heater_message: str | None = None
+    heater_message_detail: str | None = None
+    heater_flame: bool | None = None
+    heater_pressure: bool | None = None
+    heater_gas_valve: bool | None = None
+    heater_lockout: bool | None = None
+    heater_service_required: bool | None = None
+    heater_cooling_available: bool | None = None
 
     # Heat-Demand settings (cmd 0x0451 — HeaterDemandSettingsCharacteristic)
     # Single window + enable + activation flag; NOT a slot array.
-    heat_demand_enabled: Optional[bool] = None
-    heat_demand_window_enabled: Optional[bool] = None
-    heat_demand_window_start_hour: Optional[int] = None
-    heat_demand_window_start_minute: Optional[int] = None
-    heat_demand_window_stop_hour: Optional[int] = None
-    heat_demand_window_stop_minute: Optional[int] = None
-    heat_demand_activated: Optional[bool] = None
+    heat_demand_enabled: bool | None = None
+    heat_demand_window_enabled: bool | None = None
+    heat_demand_window_start_hour: int | None = None
+    heat_demand_window_start_minute: int | None = None
+    heat_demand_window_stop_hour: int | None = None
+    heat_demand_window_stop_minute: int | None = None
+    heat_demand_activated: bool | None = None
 
     # Controller clock (cmd 0x0002 / 0x0003)
-    controller_datetime: Optional[datetime.datetime] = None
-    controller_weekday: Optional[int] = None
+    controller_datetime: datetime.datetime | None = None
+    controller_weekday: int | None = None
 
     # App-writable controls not yet fully observable from readback
-    light_mode: Optional[str] = None  # Off, On, Auto
-    light_zone1_mode_raw: Optional[int] = None
-    light_zone2_mode_raw: Optional[int] = None
-    light_zone3_mode_raw: Optional[int] = None
-    light_zone4_mode_raw: Optional[int] = None
-    light_zone1_mode: Optional[str] = None
-    light_zone2_mode: Optional[str] = None
-    light_zone3_mode: Optional[str] = None
-    light_zone4_mode: Optional[str] = None
-    light_zone1_on: Optional[bool] = None
-    light_zone2_on: Optional[bool] = None
-    light_zone3_on: Optional[bool] = None
-    light_zone4_on: Optional[bool] = None
-    light_zone1_active_source: Optional[str] = None
-    light_zone2_active_source: Optional[str] = None
-    light_zone3_active_source: Optional[str] = None
-    light_zone4_active_source: Optional[str] = None
-    lighting_enabled: Optional[bool] = None
-    onboard_light_enabled: Optional[bool] = None
-    lighting_model: Optional[int] = None
-    lighting_model_label: Optional[str] = None
-    lighting_num_zones_in_use: Optional[int] = None
-    zone1_is_multicolour: Optional[bool] = None
-    zone2_is_multicolour: Optional[bool] = None
-    zone3_is_multicolour: Optional[bool] = None
-    zone4_is_multicolour: Optional[bool] = None
-    blade_mode: Optional[str] = None  # Off, Auto, On
-    jets_mode: Optional[str] = None  # Off, Auto, On
+    light_mode: str | None = None  # Off, On, Auto
+    light_zone1_mode_raw: int | None = None
+    light_zone2_mode_raw: int | None = None
+    light_zone3_mode_raw: int | None = None
+    light_zone4_mode_raw: int | None = None
+    light_zone1_mode: str | None = None
+    light_zone2_mode: str | None = None
+    light_zone3_mode: str | None = None
+    light_zone4_mode: str | None = None
+    light_zone1_on: bool | None = None
+    light_zone2_on: bool | None = None
+    light_zone3_on: bool | None = None
+    light_zone4_on: bool | None = None
+    light_zone1_active_source: str | None = None
+    light_zone2_active_source: str | None = None
+    light_zone3_active_source: str | None = None
+    light_zone4_active_source: str | None = None
+    lighting_enabled: bool | None = None
+    onboard_light_enabled: bool | None = None
+    lighting_model: int | None = None
+    lighting_model_label: str | None = None
+    lighting_num_zones_in_use: int | None = None
+    zone1_is_multicolour: bool | None = None
+    zone2_is_multicolour: bool | None = None
+    zone3_is_multicolour: bool | None = None
+    zone4_is_multicolour: bool | None = None
+    blade_mode: str | None = None  # Off, Auto, On
+    jets_mode: str | None = None  # Off, Auto, On
     # Solar (cmd 0x04B2 SolarStateCharacteristic; accessory-dependent)
-    solar_roof_temp_c: Optional[float] = None
-    solar_water_temp_c: Optional[float] = None
-    solar_temp_c: Optional[float] = None
-    solar_mode: Optional[str] = None  # Off, Auto, On
-    solar_message: Optional[str] = None
-    solar_pump_on: Optional[bool] = None
-    solar_flush_active: Optional[bool] = None
-    acid_dosing_state: Optional[str] = None  # ResumeNow, OffIndefinitely, OffForPeriod
-    acid_dosing_hold_minutes: Optional[int] = None
+    solar_roof_temp_c: float | None = None
+    solar_water_temp_c: float | None = None
+    solar_temp_c: float | None = None
+    solar_mode: str | None = None  # Off, Auto, On
+    solar_message: str | None = None
+    solar_pump_on: bool | None = None
+    solar_flush_active: bool | None = None
+    acid_dosing_state: str | None = None  # ResumeNow, OffIndefinitely, OffForPeriod
+    acid_dosing_hold_minutes: int | None = None
     # Acid dosing hold countdown (from 0x006a readback)
-    acid_dosing_hold_remaining_seconds: Optional[int] = None
-    filter_sanitise_remaining_seconds: Optional[int] = None
+    acid_dosing_hold_remaining_seconds: int | None = None
+    filter_sanitise_remaining_seconds: int | None = None
 
     # Timer diagnostics (read-only for now)
-    equipment_timer_slots: Optional[int] = None
-    lighting_timer_slots: Optional[int] = None
+    equipment_timer_slots: int | None = None
+    lighting_timer_slots: int | None = None
     timer_capability_flags: list[int] = field(default_factory=list)
-    timer_season: Optional[str] = None
-    timer_season_source: Optional[str] = None
-    timer_no_timer_model: Optional[int] = None
-    timer_master_is_present: Optional[int] = None
-    timer_dusk_time_hour: Optional[int] = None
-    timer_dusk_time_mins: Optional[int] = None
-    timer_dawn_time_hour: Optional[int] = None
-    timer_dawn_time_mins: Optional[int] = None
-    timer_profile_index: Optional[int] = None
-    timer_next_profile_index: Optional[int] = None
+    timer_season: str | None = None
+    timer_season_source: str | None = None
+    timer_no_timer_model: int | None = None
+    timer_master_is_present: int | None = None
+    timer_dusk_time_hour: int | None = None
+    timer_dusk_time_mins: int | None = None
+    timer_dawn_time_hour: int | None = None
+    timer_dawn_time_mins: int | None = None
+    timer_profile_index: int | None = None
+    timer_next_profile_index: int | None = None
     timer_configs_winter: dict[int, dict[str, Any]] = field(default_factory=dict)
     timer_configs_summer: dict[int, dict[str, Any]] = field(default_factory=dict)
     # Lighting timers (TimerType=1) are stored separately so they no longer
@@ -639,11 +630,11 @@ class HaloWebSocketClient:
         self.password = password
         self.url = url
         self.data = ChlorinatorLiveData()
-        self._ws: Optional[websockets.WebSocketClientProtocol] = None
-        self._receive_task: Optional[asyncio.Task] = None
-        self._keepalive_task: Optional[asyncio.Task] = None
+        self._ws: websockets.WebSocketClientProtocol | None = None
+        self._receive_task: asyncio.Task | None = None
+        self._keepalive_task: asyncio.Task | None = None
         self._watchdog_task: asyncio.Task | None = None
-        self._request_all_data_task: Optional[asyncio.Task] = None
+        self._request_all_data_task: asyncio.Task | None = None
         self._running = False
         self._connected_at: datetime.datetime | None = None
         self._last_message_received_at: float = 0.0
@@ -654,12 +645,8 @@ class HaloWebSocketClient:
         self._send_lock = asyncio.Lock()
         self._session_id = uuid.uuid4().hex[:8]
         self._trace_until: float | None = None
-        self._disable_startup_refresh = os.environ.get(
-            "HALO_DISABLE_STARTUP_REFRESH", ""
-        ).strip().lower() in {"1", "true", "yes", "on"}
-        self._trace_connect_window = os.environ.get(
-            "HALO_TRACE_CONNECT_WINDOW", ""
-        ).strip().lower() in {"1", "true", "yes", "on"}
+        self._disable_startup_refresh = os.environ.get("HALO_DISABLE_STARTUP_REFRESH", "").strip().lower() in {"1", "true", "yes", "on"}
+        self._trace_connect_window = os.environ.get("HALO_TRACE_CONNECT_WINDOW", "").strip().lower() in {"1", "true", "yes", "on"}
         self._quiet_reconnect = False
         self._first_payload_seen = False
         self._seen_state_this_session = False
@@ -670,12 +657,10 @@ class HaloWebSocketClient:
         self._light_zone_name_buffer: dict[int, dict[Any, Any]] = {}
         self._gpo_custom_name_buffer: dict[int, dict[Any, Any]] = {}
         self._relay_custom_name_buffer: dict[int, dict[Any, Any]] = {}
-        self.on_data: Optional[Callable[[dict[str, Any]], None]] = None
-        self.on_disconnect: Optional[Callable[[], None]] = None
+        self.on_data: Callable[[dict[str, Any]], None] | None = None
+        self.on_disconnect: Callable[[], None] | None = None
 
-    def _trace_connect_event(
-        self, direction: str, label: str, detail: str = ""
-    ) -> None:
+    def _trace_connect_event(self, direction: str, label: str, detail: str = "") -> None:
         """Log a short connect-window trace for early-session analysis."""
         if not self._trace_connect_window or self._trace_until is None:
             return
@@ -717,9 +702,7 @@ class HaloWebSocketClient:
     _VENDOR_USER_AGENT: ClassVar[str] = "Dart/3.9 (dart:io)"
 
     def _auth_headers(self) -> dict[str, str]:
-        creds = base64.b64encode(
-            f"{SIGNALLING_AUTH_USERNAME}:{SIGNALLING_AUTH_PASSWORD}".encode()
-        ).decode()
+        creds = base64.b64encode(f"{SIGNALLING_AUTH_USERNAME}:{SIGNALLING_AUTH_PASSWORD}".encode()).decode()
         # Order matters less than presence, but match vendor field order where
         # we can (Connection / Upgrade are written by `websockets` itself, so
         # we only add what the library does NOT already send by default).
@@ -734,9 +717,7 @@ class HaloWebSocketClient:
         if self._ssl_context is None:
             async with self._ssl_context_lock:
                 if self._ssl_context is None:
-                    self._ssl_context = await asyncio.to_thread(
-                        ssl.create_default_context
-                    )
+                    self._ssl_context = await asyncio.to_thread(ssl.create_default_context)
         return self._ssl_context
 
     async def _close_websocket(self) -> None:
@@ -820,7 +801,7 @@ class HaloWebSocketClient:
 
             try:
                 resp_raw = await asyncio.wait_for(self._ws.recv(), timeout=15)
-            except asyncio.TimeoutError as exc:
+            except TimeoutError as exc:
                 try:
                     availability = await self.preflight_availability()
                 except (
@@ -848,9 +829,7 @@ class HaloWebSocketClient:
             try:
                 resp = json.loads(resp_raw)
             except json.JSONDecodeError as exc:
-                raise SignallingError(
-                    f"Invalid connect response JSON: {resp_raw!r}"
-                ) from exc
+                raise SignallingError(f"Invalid connect response JSON: {resp_raw!r}") from exc
 
             LOGGER.debug("Connect response: %s", resp)
 
@@ -871,9 +850,7 @@ class HaloWebSocketClient:
 
             payload = resp.get("payload") or {}
             self.data.connected = True
-            self.data.access_level = int(
-                payload.get("accesslevel", payload.get("accessLevel", 0))
-            )
+            self.data.access_level = int(payload.get("accesslevel", payload.get("accessLevel", 0)))
             build_info = payload.get("buildinfo", {}) or {}
             self.data.protocol_version = str(build_info.get("protocol", "unknown"))
             self.data.firmware_version = str(build_info.get("pbver", "unknown"))
@@ -886,7 +863,7 @@ class HaloWebSocketClient:
             )
 
             self._running = True
-            self._connected_at = datetime.datetime.now(tz=datetime.timezone.utc)
+            self._connected_at = datetime.datetime.now(tz=datetime.UTC)
             self._first_payload_seen = False
             self._seen_state_this_session = False
             self._seen_manual_speed_this_session = False
@@ -896,11 +873,7 @@ class HaloWebSocketClient:
             self._trace_connect_event(
                 "rx",
                 "connectresp",
-                (
-                    f"protocol={self.data.protocol_version} "
-                    f"firmware={self.data.firmware_version} "
-                    f"access={self.data.access_level}"
-                ),
+                (f"protocol={self.data.protocol_version} firmware={self.data.firmware_version} access={self.data.access_level}"),
             )
             self._last_message_received_at = time.monotonic()
             self._receive_task = asyncio.create_task(self._receive_loop())
@@ -931,19 +904,13 @@ class HaloWebSocketClient:
     def _quiet_reconnect_missing_core_cmds(self) -> list[int]:
         """Return optional quiet-reconnect reads for fields still missing."""
         cmd_ids: list[int] = []
-        if (
-            self.data.highest_ph_measured is None
-            or self.data.highest_orp_measured is None
-        ):
+        if self.data.highest_ph_measured is None or self.data.highest_orp_measured is None:
             cmd_ids.append(PROBE_STATISTICS_CMD_ID)
         if self.data.power_board_runtime_hours is None:
             cmd_ids.append(STATISTICS_B_CMD_ID)
         if self.data.cell_running_hours is None:
             cmd_ids.append(MEASUREMENTS_CMD_ID)
-        if (
-            self.data.board_temperature_c is None
-            or self.data.water_temperature_c is None
-        ):
+        if self.data.board_temperature_c is None or self.data.water_temperature_c is None:
             cmd_ids.append(TEMPERATURE_CMD_ID)
         if len(self.data.gpo_names) < 4:
             cmd_ids.append(GPO_SETUP_CMD_ID)
@@ -1011,12 +978,8 @@ class HaloWebSocketClient:
             return
 
         if self._quiet_reconnect:
-            LOGGER.info(
-                "Quiet reconnect: firing mandatory reads immediately (no delay)"
-            )
-            self._trace_connect_event(
-                "tx", "startup_refresh", "quiet_reconnect_mandatory"
-            )
+            LOGGER.info("Quiet reconnect: firing mandatory reads immediately (no delay)")
+            self._trace_connect_event("tx", "startup_refresh", "quiet_reconnect_mandatory")
             self._quiet_reconnect = False
 
             mandatory = list(MANDATORY_REFRESH_CMD_IDS)
@@ -1031,11 +994,7 @@ class HaloWebSocketClient:
                 except Exception as err:
                     LOGGER.debug("Mandatory refresh 0x%04x failed: %s", cmd_id, err)
 
-            optional = [
-                cmd_id
-                for cmd_id in self._quiet_reconnect_missing_core_cmds()
-                if cmd_id not in set(mandatory)
-            ]
+            optional = [cmd_id for cmd_id in self._quiet_reconnect_missing_core_cmds() if cmd_id not in set(mandatory)]
             if optional and self._running:
                 LOGGER.info(
                     "Quiet reconnect: session alive, firing %d optional reads",
@@ -1053,10 +1012,7 @@ class HaloWebSocketClient:
                         raise
                     except Exception as err:
                         LOGGER.debug("Optional refresh 0x%04x failed: %s", cmd_id, err)
-                if (
-                    any(cmd_id in EQUIPMENT_SETUP_CMD_IDS for cmd_id in optional)
-                    and self._running
-                ):
+                if any(cmd_id in EQUIPMENT_SETUP_CMD_IDS for cmd_id in optional) and self._running:
                     try:
                         await self.request_equipment_setup()
                         await self.request_custom_names_vomit()
@@ -1092,12 +1048,8 @@ class HaloWebSocketClient:
         #   bootstrap snapshot.
         settled = self._first_payload_seen and self._has_settled_bootstrap_snapshot()
         if settled:
-            LOGGER.info(
-                "Settled bootstrap snapshot present; sending only mandatory non-pushed cmds in startup refresh"
-            )
-            self._trace_connect_event(
-                "tx", "startup_refresh", "mandatory_only_settled_snapshot"
-            )
+            LOGGER.info("Settled bootstrap snapshot present; sending only mandatory non-pushed cmds in startup refresh")
+            self._trace_connect_event("tx", "startup_refresh", "mandatory_only_settled_snapshot")
             app_like_cmds = MANDATORY_REFRESH_CMD_IDS
         else:
             app_like_cmds = STARTUP_REFRESH_CMD_IDS
@@ -1110,17 +1062,12 @@ class HaloWebSocketClient:
             # the snapshot becomes settled mid-loop. MANDATORY cmds always
             # complete — they're for data the controller does not push on its
             # own keepalive cycle.
-            if (
-                cmd_id in SETTLED_OPTIONAL_SKIP_IF_SETTLED_CMD_IDS
-                and self._has_settled_bootstrap_snapshot()
-            ):
+            if cmd_id in SETTLED_OPTIONAL_SKIP_IF_SETTLED_CMD_IDS and self._has_settled_bootstrap_snapshot():
                 LOGGER.info(
                     "Skipping optional 0x%04x because core state is now settled",
                     cmd_id,
                 )
-                self._trace_connect_event(
-                    "tx", "startup_refresh", "optional_skipped_settled_snapshot"
-                )
+                self._trace_connect_event("tx", "startup_refresh", "optional_skipped_settled_snapshot")
                 continue
             try:
                 if cmd_id in EQUIPMENT_SETUP_CMD_IDS:
@@ -1192,9 +1139,7 @@ class HaloWebSocketClient:
             raise map_signalling_failure(reason_code)
         return resp
 
-    async def send_command(
-        self, command_bytes: bytes, *, source: str = "command"
-    ) -> None:
+    async def send_command(self, command_bytes: bytes, *, source: str = "command") -> None:
         """Send raw command bytes to the chlorinator."""
         if not self._ws or not self.data.connected:
             raise RuntimeError("Not connected")
@@ -1234,17 +1179,10 @@ class HaloWebSocketClient:
         _validate_byte_range("timer_type", timer_type, 0, 1)
         _validate_byte_range("slot_index", slot_index, 0, 7)
         summer_byte = _validate_choice("season", season, TIMER_SEASONS)
-        read_cmd = (
-            bytes([0x02])
-            + struct.pack("<H", TIMER_CONFIG_CMD_ID)
-            + bytes([timer_type, slot_index, summer_byte])
-            + bytes(14)
-        )
+        read_cmd = bytes([0x02]) + struct.pack("<H", TIMER_CONFIG_CMD_ID) + bytes([timer_type, slot_index, summer_byte]) + bytes(14)
         await self.send_command(
             read_cmd,
-            source=(
-                f"{source}(type={timer_type},slot={slot_index},season={season})"
-            ),
+            source=(f"{source}(type={timer_type},slot={slot_index},season={season})"),
         )
 
     async def request_full_timer_config(
@@ -1258,13 +1196,11 @@ class HaloWebSocketClient:
         selected_season = season or self.data.timer_season or "Winter"
         _validate_choice("season", selected_season, TIMER_SEASONS)
         if enforce_rate_limit:
-            now = datetime.datetime.now(tz=datetime.timezone.utc)
+            now = datetime.datetime.now(tz=datetime.UTC)
             last = self._last_timer_config_refresh
             if last is not None and (now - last).total_seconds() < 30:
                 remaining = 30 - (now - last).total_seconds()
-                raise RuntimeError(
-                    f"Timer refresh rate-limited; try again in {remaining:.0f}s"
-                )
+                raise RuntimeError(f"Timer refresh rate-limited; try again in {remaining:.0f}s")
             self._last_timer_config_refresh = now
 
         for index in range(8):
@@ -1289,12 +1225,7 @@ class HaloWebSocketClient:
         source: str = "selector_read",
     ) -> None:
         """Request a per-device setup record with selector bytes at offsets 3-4."""
-        read_cmd = (
-            bytes([0x02])
-            + struct.pack("<H", cmd_id)
-            + bytes([byte3 & 0xFF, byte4 & 0xFF])
-            + bytes(15)
-        )
+        read_cmd = bytes([0x02]) + struct.pack("<H", cmd_id) + bytes([byte3 & 0xFF, byte4 & 0xFF]) + bytes(15)
         await self.send_command(
             read_cmd,
             source=f"{source}(0x{cmd_id:04x},{byte3},{byte4})",
@@ -1324,7 +1255,7 @@ class HaloWebSocketClient:
         Does NOT re-request mandatory-tier reads — those arrive via spontaneous
         push and re-requesting them only contends with the cloud session.
         """
-        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        now = datetime.datetime.now(tz=datetime.UTC)
         last = self._last_optional_refresh
         if last is not None and (now - last).total_seconds() < 30:
             remaining = 30 - (now - last).total_seconds()
@@ -1390,7 +1321,7 @@ class HaloWebSocketClient:
         await _sleep_briefly(2.0)
         refresh_ids = list(cmd_ids or ())
         seen: set[int] = set()
-        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        now = datetime.datetime.now(tz=datetime.UTC)
         for cmd_id in refresh_ids:
             if cmd_id in seen:
                 continue
@@ -1407,9 +1338,7 @@ class HaloWebSocketClient:
                 await self.request_data(cmd_id)
                 await _sleep_briefly(0.3)
             except Exception:
-                LOGGER.debug(
-                    "Post-action refresh for cmd 0x%04x failed", cmd_id, exc_info=True
-                )
+                LOGGER.debug("Post-action refresh for cmd 0x%04x failed", cmd_id, exc_info=True)
 
     async def _refresh_characteristics(
         self,
@@ -1419,7 +1348,7 @@ class HaloWebSocketClient:
         """Request a bounded refresh for specific characteristics."""
         await _sleep_briefly(initial_delay_seconds)
         seen: set[int] = set()
-        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        now = datetime.datetime.now(tz=datetime.UTC)
         for cmd_id in cmd_ids:
             if cmd_id in seen:
                 continue
@@ -1452,9 +1381,7 @@ class HaloWebSocketClient:
     ) -> None:
         """Send a write-style command with the Halo app's padded 17-byte payload body."""
         if len(payload) > 17:
-            raise ValueError(
-                f"Payload too long for cmd 0x{cmd_id:04x}: {len(payload)} > 17"
-            )
+            raise ValueError(f"Payload too long for cmd 0x{cmd_id:04x}: {len(payload)} > 17")
         command = bytes([0x03]) + struct.pack("<H", cmd_id) + payload.ljust(17, b"\x00")
         await self.send_command(command, source=f"write(0x{cmd_id:04x})")
         if refresh_cmd_ids:
@@ -1472,9 +1399,7 @@ class HaloWebSocketClient:
     ) -> None:
         """Send a chlorinator action command with explicit AppAction data bytes."""
         if len(data) > 15:
-            raise ValueError(
-                f"AppAction data too long for cloud frame: {len(data)} > 15"
-            )
+            raise ValueError(f"AppAction data too long for cloud frame: {len(data)} > 15")
         if action in (4, 5, 6):
             LOGGER.info("Sending manual pump-speed action %s", action)
         payload = bytes([action]) + data.ljust(16, b"\x00")
@@ -1508,19 +1433,13 @@ class HaloWebSocketClient:
         reported lighting model. Frame: 0x01F5 [5, zone, value].
         """
         if self.data.lighting_model is None:
-            raise RuntimeError(
-                "Lighting model unknown; wait for capabilities (0x012D) before "
-                "setting a colour."
-            )
+            raise RuntimeError("Lighting model unknown; wait for capabilities (0x012D) before setting a colour.")
         if not 0 <= zone <= 3:
             raise ValueError(f"Invalid light zone: {zone}")
         value = resolve_light_colour(self.data.lighting_model, colour)
         if value is None:
             valid = ", ".join(available_light_colours(self.data.lighting_model))
-            raise ValueError(
-                f"Colour {colour!r} is not valid for this light model. "
-                f"Valid options: {valid}"
-            )
+            raise ValueError(f"Colour {colour!r} is not valid for this light model. Valid options: {valid}")
         await self._send_padded_write(LIGHT_CMD_ID, bytes([5, zone, value]))
         LOGGER.info("Set light zone %d colour to %s (value %d)", zone, colour, value)
 
@@ -1597,24 +1516,14 @@ class HaloWebSocketClient:
         if bounded_target == current:
             return
 
-        step_fn = (
-            self.increase_heater_setpoint
-            if bounded_target > current
-            else self.decrease_heater_setpoint
-        )
+        step_fn = self.increase_heater_setpoint if bounded_target > current else self.decrease_heater_setpoint
         for _ in range(abs(bounded_target - current)):
             await step_fn()
             await _sleep_briefly(0.15)
 
-    async def sync_controller_clock(
-        self, when: datetime.datetime | None = None
-    ) -> None:
+    async def sync_controller_clock(self, when: datetime.datetime | None = None) -> None:
         """Sync the controller date and time using the app-confirmed writes."""
-        local_now = (
-            when.astimezone()
-            if when is not None
-            else datetime.datetime.now().astimezone()
-        )
+        local_now = when.astimezone() if when is not None else datetime.datetime.now().astimezone()
         time_payload = bytes(
             [
                 local_now.second,
@@ -1641,11 +1550,7 @@ class HaloWebSocketClient:
         expected: dict[str, int | bool],
     ) -> bool | None:
         """Return whether a parsed timer slot matches, or None if unavailable."""
-        actual = (
-            self.data.timer_configs_summer
-            if season == "Summer"
-            else self.data.timer_configs_winter
-        ).get(slot_index)
+        actual = (self.data.timer_configs_summer if season == "Summer" else self.data.timer_configs_winter).get(slot_index)
         if actual is None:
             return None
 
@@ -1747,11 +1652,7 @@ class HaloWebSocketClient:
             expected,
         )
         if readback_matches is not False:
-            timer_configs = (
-                self.data.timer_configs_summer
-                if season == "Summer"
-                else self.data.timer_configs_winter
-            )
+            timer_configs = self.data.timer_configs_summer if season == "Summer" else self.data.timer_configs_winter
             equipment_flags = int(expected["equipment_flags"])
             timer_configs[slot_index] = {
                 "timer_type": 0,
@@ -1760,11 +1661,7 @@ class HaloWebSocketClient:
                 "timer_mode": expected["timer_mode"],
                 "active": expected["active"],
                 "equipment_flags": equipment_flags,
-                "equipment_enabled": [
-                    name
-                    for name, mask in EQUIPMENT_ENABLE_MASKS.items()
-                    if equipment_flags & mask
-                ],
+                "equipment_enabled": [name for name, mask in EQUIPMENT_ENABLE_MASKS.items() if equipment_flags & mask],
                 "start_mode": expected["start_mode"],
                 "start_time": f"{start_hour:02d}:{start_min:02d}",
                 "start_hour": start_hour,
@@ -1774,8 +1671,7 @@ class HaloWebSocketClient:
                 "stop_hour": stop_hour,
                 "stop_minute": stop_min,
                 "duration_minutes": None,
-                "overnight": (stop_hour * 60 + stop_min)
-                < (start_hour * 60 + start_min),
+                "overnight": (stop_hour * 60 + stop_min) < (start_hour * 60 + start_min),
                 "speed": pump_speed,
                 "speed_code": expected["speed_code"],
             }
@@ -1829,11 +1725,9 @@ class HaloWebSocketClient:
             source="lighting_timer_verify",
         )
 
-    def _require_timer_setup_field(self, name: str, value: Optional[int]) -> int:
+    def _require_timer_setup_field(self, name: str, value: int | None) -> int:
         if value is None:
-            raise RuntimeError(
-                f"Cannot write timer season because {name} is not known yet"
-            )
+            raise RuntimeError(f"Cannot write timer season because {name} is not known yet")
         return value
 
     async def write_timer_season(self, season: Literal["Winter", "Summer"]) -> None:
@@ -1849,25 +1743,13 @@ class HaloWebSocketClient:
 
         payload = struct.pack(
             "<BBBBBBB",
-            self._require_timer_setup_field(
-                "timer_no_timer_model", self.data.timer_no_timer_model
-            ),
-            self._require_timer_setup_field(
-                "timer_master_is_present", self.data.timer_master_is_present
-            ),
+            self._require_timer_setup_field("timer_no_timer_model", self.data.timer_no_timer_model),
+            self._require_timer_setup_field("timer_master_is_present", self.data.timer_master_is_present),
             season_code,
-            self._require_timer_setup_field(
-                "timer_dusk_time_hour", self.data.timer_dusk_time_hour
-            ),
-            self._require_timer_setup_field(
-                "timer_dusk_time_mins", self.data.timer_dusk_time_mins
-            ),
-            self._require_timer_setup_field(
-                "timer_dawn_time_hour", self.data.timer_dawn_time_hour
-            ),
-            self._require_timer_setup_field(
-                "timer_dawn_time_mins", self.data.timer_dawn_time_mins
-            ),
+            self._require_timer_setup_field("timer_dusk_time_hour", self.data.timer_dusk_time_hour),
+            self._require_timer_setup_field("timer_dusk_time_mins", self.data.timer_dusk_time_mins),
+            self._require_timer_setup_field("timer_dawn_time_hour", self.data.timer_dawn_time_hour),
+            self._require_timer_setup_field("timer_dawn_time_mins", self.data.timer_dawn_time_mins),
         )
         await self._send_padded_write(
             TIMER_SETUP_CMD_ID,
@@ -1990,9 +1872,7 @@ class HaloWebSocketClient:
             refresh_cmd_ids=(MAINTENANCE_STATE_CMD_ID,),
         )
 
-    def _require_known_setpoint_value(
-        self, name: str, value: Optional[int | float]
-    ) -> int | float:
+    def _require_known_setpoint_value(self, name: str, value: int | float | None) -> int | float:
         if value is None:
             raise RuntimeError(
                 f"Cannot build setpoint write because {name} is not known yet. "
@@ -2003,11 +1883,11 @@ class HaloWebSocketClient:
     async def write_setpoints(
         self,
         *,
-        ph_setpoint: Optional[float] = None,
-        orp_setpoint: Optional[int] = None,
-        pool_chlorine_setpoint: Optional[int] = None,
-        acid_setpoint: Optional[int] = None,
-        spa_chlorine_setpoint: Optional[int] = None,
+        ph_setpoint: float | None = None,
+        orp_setpoint: int | None = None,
+        pool_chlorine_setpoint: int | None = None,
+        acid_setpoint: int | None = None,
+        spa_chlorine_setpoint: int | None = None,
     ) -> None:
         """Write cmd 0x0066 setpoints with bounds validation.
 
@@ -2020,39 +1900,23 @@ class HaloWebSocketClient:
         """
         command = build_setpoint_command(
             ph_setpoint=(
-                ph_setpoint
-                if ph_setpoint is not None
-                else self._require_known_setpoint_value(
-                    "ph_setpoint", self.data.ph_setpoint
-                )
+                ph_setpoint if ph_setpoint is not None else self._require_known_setpoint_value("ph_setpoint", self.data.ph_setpoint)
             ),
             orp_setpoint=(
-                orp_setpoint
-                if orp_setpoint is not None
-                else self._require_known_setpoint_value(
-                    "orp_setpoint", self.data.orp_setpoint
-                )
+                orp_setpoint if orp_setpoint is not None else self._require_known_setpoint_value("orp_setpoint", self.data.orp_setpoint)
             ),
             pool_chlorine_setpoint=(
                 pool_chlorine_setpoint
                 if pool_chlorine_setpoint is not None
-                else self._require_known_setpoint_value(
-                    "pool_chlorine_setpoint", self.data.pool_chlorine_setpoint
-                )
+                else self._require_known_setpoint_value("pool_chlorine_setpoint", self.data.pool_chlorine_setpoint)
             ),
             acid_setpoint=(
-                acid_setpoint
-                if acid_setpoint is not None
-                else self._require_known_setpoint_value(
-                    "acid_setpoint", self.data.acid_setpoint
-                )
+                acid_setpoint if acid_setpoint is not None else self._require_known_setpoint_value("acid_setpoint", self.data.acid_setpoint)
             ),
             spa_chlorine_setpoint=(
                 spa_chlorine_setpoint
                 if spa_chlorine_setpoint is not None
-                else self._require_known_setpoint_value(
-                    "spa_chlorine_setpoint", self.data.spa_chlorine_setpoint
-                )
+                else self._require_known_setpoint_value("spa_chlorine_setpoint", self.data.spa_chlorine_setpoint)
             ),
         )
         await self.send_command(command, source="setpoints")
@@ -2072,22 +1936,20 @@ class HaloWebSocketClient:
             )
         return value
 
-    async def request_heat_demand_settings(
-        self, *, source: str = "heat_demand_read"
-    ) -> None:
+    async def request_heat_demand_settings(self, *, source: str = "heat_demand_read") -> None:
         """Request a fresh snapshot of cmd 0x0451 (HeaterDemandSettings)."""
         await self.request_data(HEAT_DEMAND_CMD_ID, source=source)
 
     async def write_heat_demand(
         self,
         *,
-        enabled: Optional[bool] = None,
-        window_enabled: Optional[bool] = None,
-        start_hour: Optional[int] = None,
-        start_minute: Optional[int] = None,
-        stop_hour: Optional[int] = None,
-        stop_minute: Optional[int] = None,
-        activated: Optional[bool] = None,
+        enabled: bool | None = None,
+        window_enabled: bool | None = None,
+        start_hour: int | None = None,
+        start_minute: int | None = None,
+        stop_hour: int | None = None,
+        stop_minute: int | None = None,
+        activated: bool | None = None,
     ) -> None:
         """Write cmd 0x0451 HeaterDemandSettings (heater schedule).
 
@@ -2103,11 +1965,7 @@ class HaloWebSocketClient:
         resolved_enabled = (
             enabled
             if enabled is not None
-            else bool(
-                self._require_known_heat_demand_value(
-                    "heat_demand_enabled", self.data.heat_demand_enabled
-                )
-            )
+            else bool(self._require_known_heat_demand_value("heat_demand_enabled", self.data.heat_demand_enabled))
         )
         resolved_window_enabled = (
             window_enabled
@@ -2162,11 +2020,7 @@ class HaloWebSocketClient:
         resolved_activated = (
             activated
             if activated is not None
-            else bool(
-                self._require_known_heat_demand_value(
-                    "heat_demand_activated", self.data.heat_demand_activated
-                )
-            )
+            else bool(self._require_known_heat_demand_value("heat_demand_activated", self.data.heat_demand_activated))
         )
 
         payload = build_heat_demand_payload(
@@ -2179,9 +2033,7 @@ class HaloWebSocketClient:
             activated=resolved_activated,
         )
 
-        if (resolved_stop_hour * 60 + resolved_stop_minute) < (
-            resolved_start_hour * 60 + resolved_start_minute
-        ):
+        if (resolved_stop_hour * 60 + resolved_stop_minute) < (resolved_start_hour * 60 + resolved_start_minute):
             LOGGER.warning(
                 "Writing overnight heat-demand window (%02d:%02d -> %02d:%02d)",
                 resolved_start_hour,
@@ -2228,36 +2080,24 @@ class HaloWebSocketClient:
         await _sleep_briefly(HEAT_DEMAND_READBACK_PROCESS_SECONDS)
 
         actual = _current_actual()
-        mismatches = {
-            k: (actual[k], expected[k]) for k in expected if actual[k] != expected[k]
-        }
+        mismatches = {k: (actual[k], expected[k]) for k in expected if actual[k] != expected[k]}
         if mismatches:
             LOGGER.debug(
-                "Heat-demand first-readback differs (ack-then-update race); "
-                "re-polling: %s",
+                "Heat-demand first-readback differs (ack-then-update race); re-polling: %s",
                 mismatches,
             )
             await _sleep_briefly(HEAT_DEMAND_RECONFIRM_DELAY_SECONDS)
-            await self.request_heat_demand_settings(
-                source="heat_demand_reconfirm"
-            )
+            await self.request_heat_demand_settings(source="heat_demand_reconfirm")
             await _sleep_briefly(HEAT_DEMAND_READBACK_PROCESS_SECONDS)
             actual = _current_actual()
-            mismatches = {
-                k: (actual[k], expected[k])
-                for k in expected
-                if actual[k] != expected[k]
-            }
+            mismatches = {k: (actual[k], expected[k]) for k in expected if actual[k] != expected[k]}
             if mismatches:
                 LOGGER.warning(
-                    "Heat-demand readback mismatch after write (persisted past "
-                    "reconfirm poll): %s",
+                    "Heat-demand readback mismatch after write (persisted past reconfirm poll): %s",
                     mismatches,
                 )
 
-    async def _cancel_background_tasks(
-        self, current_task: asyncio.Task | None = None
-    ) -> None:
+    async def _cancel_background_tasks(self, current_task: asyncio.Task | None = None) -> None:
         """Cancel client background tasks, skipping the current task when needed."""
         task_names = (
             "_request_all_data_task",
@@ -2304,9 +2144,7 @@ class HaloWebSocketClient:
         LOGGER.warning("Fatal session event (%s), closing WebSocket session", reason)
 
         if self._connected_at is not None:
-            self.last_session_duration_seconds = (
-                datetime.datetime.now(tz=datetime.timezone.utc) - self._connected_at
-            ).total_seconds()
+            self.last_session_duration_seconds = (datetime.datetime.now(tz=datetime.UTC) - self._connected_at).total_seconds()
 
         self._running = False
         self.data.connected = False
@@ -2387,9 +2225,7 @@ class HaloWebSocketClient:
                         )
                         # Schedule fatal handler without awaiting (we are the
                         # keepalive task; awaiting it would cancel ourselves).
-                        asyncio.create_task(
-                            self._handle_fatal_session("keepalive_send_failed")
-                        )
+                        asyncio.create_task(self._handle_fatal_session("keepalive_send_failed"))
                         return
         except asyncio.CancelledError:
             pass
@@ -2460,7 +2296,7 @@ class HaloWebSocketClient:
             while self._running and self._ws:
                 try:
                     raw = await asyncio.wait_for(self._ws.recv(), timeout=30)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     LOGGER.debug("No message in 30s, still connected")
                     continue
 
@@ -2477,9 +2313,7 @@ class HaloWebSocketClient:
         finally:
             current_task = asyncio.current_task()
             if self._connected_at is not None:
-                self.last_session_duration_seconds = (
-                    datetime.datetime.now(tz=datetime.timezone.utc) - self._connected_at
-                ).total_seconds()
+                self.last_session_duration_seconds = (datetime.datetime.now(tz=datetime.UTC) - self._connected_at).total_seconds()
             self.data.connected = False
             self.data.logical_connection_established = False
             self._running = False
@@ -2500,11 +2334,7 @@ class HaloWebSocketClient:
 
         if self.data.priming_active:
             current_speed = "Priming"
-        elif (
-            self.data.mode == "Auto"
-            and self.data.ai_mode_active
-            and self.data.pump_is_operating
-        ):
+        elif self.data.mode == "Auto" and self.data.ai_mode_active and self.data.pump_is_operating:
             current_speed = "AI"
         elif self.data.info_message == "LowSpeedNoChlorinating":
             current_speed = "Low"
@@ -2514,11 +2344,7 @@ class HaloWebSocketClient:
             and self.data.timer_pump_speed in {"Low", "Medium", "High"}
         ):
             current_speed = self.data.timer_pump_speed
-        elif (
-            self.data.mode == "On"
-            and self.data.pump_is_operating
-            and self.data.pump_speed in {"Low", "Medium", "High"}
-        ):
+        elif self.data.mode == "On" and self.data.pump_is_operating and self.data.pump_speed in {"Low", "Medium", "High"}:
             current_speed = self.data.pump_speed
 
         self.data.current_operating_speed = current_speed
@@ -2549,7 +2375,7 @@ class HaloWebSocketClient:
             # on a single bad frame from the relay.
             return
 
-        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        now = datetime.datetime.now(tz=datetime.UTC)
         self.data.last_update = now
         if cmd_id:
             self.data.cmd_last_seen[cmd_id] = now
@@ -2684,9 +2510,7 @@ class HaloWebSocketClient:
         elif parsed.get("type") == "dosing_state":
             acid_hold_remaining_minutes = parsed.get("acid_hold_remaining_minutes", 0)
             self.data.acid_dosing_hold_minutes = acid_hold_remaining_minutes
-            self.data.acid_dosing_hold_remaining_seconds = (
-                acid_hold_remaining_minutes * 60
-            )
+            self.data.acid_dosing_hold_remaining_seconds = acid_hold_remaining_minutes * 60
             self.data.filter_sanitise_remaining_seconds = parsed.get(
                 "filter_remaining_seconds",
                 0,
@@ -2725,9 +2549,7 @@ class HaloWebSocketClient:
             self.data.onboard_light_enabled = parsed.get("onboard_light_enabled")
             self.data.lighting_model = parsed.get("lighting_model")
             self.data.lighting_model_label = parsed.get("lighting_model_label")
-            self.data.lighting_num_zones_in_use = parsed.get(
-                "lighting_num_zones_in_use"
-            )
+            self.data.lighting_num_zones_in_use = parsed.get("lighting_num_zones_in_use")
             self.data.zone1_is_multicolour = parsed.get("zone1_is_multicolour")
             self.data.zone2_is_multicolour = parsed.get("zone2_is_multicolour")
             self.data.zone3_is_multicolour = parsed.get("zone3_is_multicolour")
@@ -2783,26 +2605,16 @@ class HaloWebSocketClient:
                 buf = self._relay_custom_name_buffer.setdefault(relay_index, {})
                 buf[parsed["message_number"]] = parsed["fragment_bytes"]
                 buf["length"] = parsed["custom_name_length"]
-                name = _assemble_custom_name(
-                    self._relay_custom_name_buffer.get(relay_index)
-                )
+                name = _assemble_custom_name(self._relay_custom_name_buffer.get(relay_index))
                 if name:
                     self.data.relay_custom_names[relay_index] = name
         elif parsed.get("type") == "statistics_a":
             self.data.cell_reversal_count = parsed.get("cell_reversal_count")
             self.data.cell_running_hours = parsed.get("cell_running_hours")
-            self.data.low_salt_cell_running_hours = parsed.get(
-                "low_salt_cell_running_hours"
-            )
-            self.data.previous_days_cell_load_percent = parsed.get(
-                "previous_days_cell_load_percent"
-            )
-            self.data.acid_dosing_ml_today = parsed.get(
-                "acid_dosing_ml_today"
-            )
-            self.data.filter_pump_minutes_today = parsed.get(
-                "filter_pump_minutes_today"
-            )
+            self.data.low_salt_cell_running_hours = parsed.get("low_salt_cell_running_hours")
+            self.data.previous_days_cell_load_percent = parsed.get("previous_days_cell_load_percent")
+            self.data.acid_dosing_ml_today = parsed.get("acid_dosing_ml_today")
+            self.data.filter_pump_minutes_today = parsed.get("filter_pump_minutes_today")
             self.data.stats_flag_byte = parsed.get("stats_flag_byte")
         elif parsed.get("type") == "probe_statistics":
             self.data.highest_ph_measured = parsed.get("highest_ph_measured")
@@ -2810,9 +2622,7 @@ class HaloWebSocketClient:
             self.data.highest_orp_measured = parsed.get("highest_orp_measured")
             self.data.lowest_orp_measured = parsed.get("lowest_orp_measured")
         elif parsed.get("type") == "statistics_b":
-            self.data.power_board_runtime_hours = parsed.get(
-                "power_board_runtime_hours"
-            )
+            self.data.power_board_runtime_hours = parsed.get("power_board_runtime_hours")
         elif parsed.get("type") == "capabilities":
             self.data.ph_control_type = parsed.get("ph_control_type")
             self.data.chlorine_control_type = parsed.get("chlorine_control_type")
@@ -2820,12 +2630,8 @@ class HaloWebSocketClient:
             self.data.max_ph_setpoint = parsed.get("max_ph_setpoint")
             self.data.min_orp_setpoint = parsed.get("min_orp_setpoint")
             self.data.max_orp_setpoint = parsed.get("max_orp_setpoint")
-            self.data.min_manual_chlorine_setpoint = parsed.get(
-                "min_manual_chlorine_setpoint"
-            )
-            self.data.max_manual_chlorine_setpoint = parsed.get(
-                "max_manual_chlorine_setpoint"
-            )
+            self.data.min_manual_chlorine_setpoint = parsed.get("min_manual_chlorine_setpoint")
+            self.data.max_manual_chlorine_setpoint = parsed.get("max_manual_chlorine_setpoint")
             self.data.min_manual_acid_setpoint = parsed.get("min_manual_acid_setpoint")
             self.data.max_manual_acid_setpoint = parsed.get("max_manual_acid_setpoint")
             if parsed.get("dosing_capable") is not None:
@@ -2879,28 +2685,14 @@ class HaloWebSocketClient:
             self.data.heater_cooling_available = parsed.get("heater_cooling_available")
         elif parsed.get("type") == "heat_demand_settings":
             self.data.heat_demand_enabled = parsed.get("heat_demand_enabled")
-            self.data.heat_demand_window_enabled = parsed.get(
-                "heat_demand_window_enabled"
-            )
-            self.data.heat_demand_window_start_hour = parsed.get(
-                "heat_demand_window_start_hour"
-            )
-            self.data.heat_demand_window_start_minute = parsed.get(
-                "heat_demand_window_start_minute"
-            )
-            self.data.heat_demand_window_stop_hour = parsed.get(
-                "heat_demand_window_stop_hour"
-            )
-            self.data.heat_demand_window_stop_minute = parsed.get(
-                "heat_demand_window_stop_minute"
-            )
+            self.data.heat_demand_window_enabled = parsed.get("heat_demand_window_enabled")
+            self.data.heat_demand_window_start_hour = parsed.get("heat_demand_window_start_hour")
+            self.data.heat_demand_window_start_minute = parsed.get("heat_demand_window_start_minute")
+            self.data.heat_demand_window_stop_hour = parsed.get("heat_demand_window_stop_hour")
+            self.data.heat_demand_window_stop_minute = parsed.get("heat_demand_window_stop_minute")
             self.data.heat_demand_activated = parsed.get("heat_demand_activated")
         elif parsed.get("type") == "controller_time":
-            controller_date = (
-                self.data.controller_datetime.date()
-                if self.data.controller_datetime
-                else None
-            )
+            controller_date = self.data.controller_datetime.date() if self.data.controller_datetime else None
             try:
                 if controller_date is not None:
                     tzinfo = datetime.datetime.now().astimezone().tzinfo
@@ -2960,22 +2752,14 @@ class HaloWebSocketClient:
                 season = parsed.get("season")
                 is_lighting = parsed.get("timer_type") == 1
                 if is_lighting:
-                    timer_configs = (
-                        self.data.timer_configs_light_summer
-                        if season == "Summer"
-                        else self.data.timer_configs_light_winter
-                    )
+                    timer_configs = self.data.timer_configs_light_summer if season == "Summer" else self.data.timer_configs_light_winter
                 else:
                     # Fresh equipment-timer data invalidates the restored cache.
                     self.data.timer_summary_restored = False
                     self.data.timer_summary_restored_from = None
                     self.data.timer_summary_restored_equipment_catalog = None
                     self.data.timer_summary_restored_slot_labels = None
-                    timer_configs = (
-                        self.data.timer_configs_summer
-                        if season == "Summer"
-                        else self.data.timer_configs_winter
-                    )
+                    timer_configs = self.data.timer_configs_summer if season == "Summer" else self.data.timer_configs_winter
                 entry = {
                     "timer_type": parsed.get("timer_type"),
                     "season": season,
@@ -2985,9 +2769,7 @@ class HaloWebSocketClient:
                     "equipment_flags": parsed.get("equipment_flags"),
                     "equipment_enabled": parsed.get("equipment_enabled", []),
                     "has_base_timer_flag": parsed.get("has_base_timer_flag"),
-                    "unknown_equipment_flags": parsed.get(
-                        "unknown_equipment_flags", []
-                    ),
+                    "unknown_equipment_flags": parsed.get("unknown_equipment_flags", []),
                     "start_mode": parsed.get("start_mode"),
                     "start_time": parsed.get("start_time"),
                     "start_hour": parsed.get("start_hour"),

@@ -114,9 +114,7 @@ BUTTON_DESCRIPTIONS: tuple[HaloButtonEntityDescription, ...] = (
         name="Sanitise Until Tomorrow",
         icon="mdi:calendar-clock",
         entity_category=EntityCategory.CONFIG,
-        press_fn=(
-            lambda coordinator: coordinator.client.start_sanitise_until_timer_tomorrow()
-        ),
+        press_fn=(lambda coordinator: coordinator.client.start_sanitise_until_timer_tomorrow()),
     ),
     # Filter For Period + Sanitise For Period removed — now select entities
     # with fixed time options (see select.py: HaloMaintenancePeriodSelect).

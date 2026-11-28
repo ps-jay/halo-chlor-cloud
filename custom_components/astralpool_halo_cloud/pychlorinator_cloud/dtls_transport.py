@@ -74,9 +74,7 @@ class OpenSslDtlsTransport:
         self._stderr_task = asyncio.create_task(self._log_stderr(), name="halo-dtls-stderr")
         await asyncio.sleep(0.25)
         if self._process.returncode is not None:
-            raise DtlsTransportError(
-                f"OpenSSL exited early with code {self._process.returncode}"
-            )
+            raise DtlsTransportError(f"OpenSSL exited early with code {self._process.returncode}")
 
     async def send(self, data: bytes) -> None:
         """Send raw DTLS application bytes."""
@@ -99,9 +97,7 @@ class OpenSslDtlsTransport:
         data = await process.stdout.read(max_bytes)
         if not data:
             if process.returncode is not None:
-                raise DtlsTransportError(
-                    f"OpenSSL exited with code {process.returncode} while reading"
-                )
+                raise DtlsTransportError(f"OpenSSL exited with code {process.returncode} while reading")
             raise DtlsTransportError("DTLS transport returned EOF")
         return data
 

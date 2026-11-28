@@ -49,9 +49,7 @@ class HaloSignallingClient:
 
     @staticmethod
     def _build_auth_headers() -> dict[str, str]:
-        creds = base64.b64encode(
-            f"{SIGNALLING_AUTH_USERNAME}:{SIGNALLING_AUTH_PASSWORD}".encode("ascii")
-        ).decode("ascii")
+        creds = base64.b64encode(f"{SIGNALLING_AUTH_USERNAME}:{SIGNALLING_AUTH_PASSWORD}".encode("ascii")).decode("ascii")
         return {"Authorization": f"Basic {creds}"}
 
     async def query(self, serial_number: str) -> bool:

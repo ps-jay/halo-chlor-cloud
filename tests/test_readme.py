@@ -45,14 +45,9 @@ def _entity_names() -> dict[str, set[str]]:
 
 def test_internal_anchor_links_resolve():
     headings = {
-        _github_anchor(match.group(1))
-        for match in re.finditer(r"^#{1,6}\s+(.+?)\s*$", _readme_without_code_blocks(), re.MULTILINE)
+        _github_anchor(match.group(1)) for match in re.finditer(r"^#{1,6}\s+(.+?)\s*$", _readme_without_code_blocks(), re.MULTILINE)
     }
-    broken = sorted(
-        anchor
-        for anchor in set(re.findall(r"\]\(#([^)]+)\)", README))
-        if anchor not in headings
-    )
+    broken = sorted(anchor for anchor in set(re.findall(r"\]\(#([^)]+)\)", README)) if anchor not in headings)
     assert not broken, f"README links to headings that do not exist: {broken}"
 
 
@@ -61,11 +56,7 @@ def test_documented_entity_ids_exist():
     names = _entity_names()
     documented = set(re.findall(r"\b(" + "|".join(PLATFORMS) + r")\.halo_<SERIAL>_([a-z0-9_]+)", README))
     assert documented, "expected the README to document some entity IDs"
-    missing = sorted(
-        f"{platform}.halo_<SERIAL>_{slug}"
-        for platform, slug in documented
-        if slug not in names[platform]
-    )
+    missing = sorted(f"{platform}.halo_<SERIAL>_{slug}" for platform, slug in documented if slug not in names[platform])
     assert not missing, f"README documents entity IDs with no matching entity name: {missing}"
 
 

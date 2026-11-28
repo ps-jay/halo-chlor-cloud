@@ -206,6 +206,8 @@ OBSOLETE = (
     "_acid_last_refill",
     "_heater_mode_select",
     "_heater_setpoint_control",
+    "_ph_setpoint_control",
+    "_orp_setpoint_control",
 )
 
 

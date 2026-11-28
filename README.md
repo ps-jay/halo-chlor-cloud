@@ -29,7 +29,7 @@
 
 AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes 147 Home Assistant entities (80 sensors, 49 binary sensors, 7 selects, 4 numbers, 6 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
+The integration exposes 145 Home Assistant entities (80 sensors, 49 binary sensors, 7 selects, 2 numbers, 6 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
 
 > [!NOTE]
 > In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.
@@ -54,7 +54,6 @@ This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.co
 | Read-only telemetry | Best covered area | Core state, chemistry, pump, heater, timer readback, lights, and diagnostics are parsed. |
 | System mode write | Implemented, experimental | `Auto -> On -> Auto` has been live tested. Treat `Off` carefully. Known revert/reliability issues are still being investigated. |
 | Pump speed write | Implemented, experimental | Manual `Low` / `Medium` / `High` writes exist. They force manual/on behavior and can still revert unexpectedly. |
-| pH and ORP setpoint writes | Implemented, experimental | Bounds are checked, but broader live validation is still needed. |
 | Light, Blade, and Jets writes | Implemented, hardware dependent | Off/Auto/On for Blade and Jets, plus light mode. Disabled by default; only enable if your controller has the accessory. Blade/Jets live state is now read back from the controller (`0x00C9`), so the selects reflect real state, not just last-write. |
 | Light colour / effect | Implemented, hardware dependent | `set_light_colour` / `synchronise_light_colour` services drive per-zone colour/effect, mapped per light model. Only applies to colour-capable light models. |
 | Custom equipment names | Implemented | Built-in valve/GPO labels resolve to user-configured custom names where the controller emits them. Falls back to enum labels gracefully. |
@@ -74,7 +73,7 @@ The tables below list each entity's **key**, the stable suffix of its unique ID 
 ```text
 sensor.halo_<SERIAL>_ph                       key: ph_measurement
 select.halo_<SERIAL>_system_mode              key: mode_select
-number.halo_<SERIAL>_ph_setpoint              key: ph_setpoint_control
+number.halo_<SERIAL>_cloud_pause_duration     key: connection_pause_minutes
 binary_sensor.halo_<SERIAL>_cloud_connected   key: connected
 button.halo_<SERIAL>_pause_cloud_connection   key: pause_cloud_connection
 switch.halo_<SERIAL>_stay_connected           key: stay_connected_switch
@@ -90,7 +89,6 @@ These are the entities users actively interact with. Cloud-backed writes need a 
 | --- | --- | --- |
 | `mode_select` | select | Experimental. `Auto -> On -> Auto` has been tested on one controller. Pump/system mode revert behavior is still under investigation. |
 | `pump_speed_select` | select | Experimental. Manual `Low`, `Medium`, and `High` writes exist, but reliability is still under investigation. |
-| `ph_setpoint_control`, `orp_setpoint_control` | number | Experimental. Uses guarded setpoint writes and controller-reported bounds when available. |
 | `light_mode_select`, `blade_mode_select`, `jets_mode_select` | select | Experimental, accessory-dependent, disabled by default. |
 | `connection_pause_select`, `connection_pause_minutes` | select, number | Local HA controls for temporarily releasing the cloud connection. Useful when opening the vendor app. |
 | `pause_cloud_connection`, `resume_cloud_connection` | button | Local HA controls for the same cloud-session release workflow. |
@@ -241,12 +239,8 @@ entities:
     name: Water temperature
   - entity: sensor.halo_<SERIAL>_ph
     name: pH
-  - entity: number.halo_<SERIAL>_ph_setpoint
-    name: pH setpoint
   - entity: sensor.halo_<SERIAL>_orp_measurement
     name: ORP
-  - entity: number.halo_<SERIAL>_orp_setpoint
-    name: ORP setpoint
   - type: divider
   - entity: binary_sensor.halo_<SERIAL>_heater_on
     name: Heater on
@@ -345,7 +339,7 @@ Flipping the switch takes effect straight away and is remembered across restarts
 
 How on-demand behaves:
 
-- Selects, numbers, buttons and services open a session when used, wait for fresh state so setpoint writes see current values, send the command, and release the chlorinator after the idle time.
+- Selects, numbers, buttons and services open a session when used, wait for fresh state so writes see current values, send the command, and release the chlorinator after the idle time.
 - Control entities stay available while no session is open; only an explicit pause makes them unavailable.
 - If the chlorinator is busy (for example the vendor app is connected), a command retries a few times and then fails with a clear error instead of fighting the app. Authentication and rate-limit errors fail immediately without retrying.
 - State is refreshed at startup, then on the refresh interval and whenever a command runs. Changes made from the vendor app or the controller's own panel appear at the next refresh. `homeassistant.update_entity` on any Halo entity forces a refresh.

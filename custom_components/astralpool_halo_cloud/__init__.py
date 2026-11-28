@@ -353,6 +353,8 @@ OBSOLETE_ENTITY_KEY_SUFFIXES: tuple[str, ...] = (
     "_acid_last_refill",
     "_heater_mode_select",  # heater writes removed
     "_heater_setpoint_control",
+    "_ph_setpoint_control",  # pH and ORP setpoint writes removed
+    "_orp_setpoint_control",
 )
 
 

@@ -249,12 +249,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     _async_purge_obsolete_entities(hass, entry)
     _async_register_services(hass)
-    try:
-        from .frontend import async_register_frontend
-
-        await async_register_frontend(hass)
-    except Exception as err:  # pragma: no cover - should not block core entities.
-        LOGGER.warning("Could not register Halo Cloud frontend cards: %s", err)
 
     async def _async_handle_hass_stop(_: object) -> None:
         await coordinator.async_shutdown()

@@ -1,9 +1,6 @@
 {
   "domain": "astralpool_halo_cloud",
   "name": "AstralPool Halo Cloud",
-  "after_dependencies": [
-    "http"
-  ],
   "categories": [
     "water.pools_spas"
   ],
@@ -18,5 +15,5 @@
   "requirements": [
     "websockets>=15.0.1"
   ],
-  "version": "2026.11.12"
+  "version": "2026.11.13"
 }

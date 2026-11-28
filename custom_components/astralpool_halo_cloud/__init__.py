@@ -329,15 +329,19 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
 
 # Entity-key suffixes that USED to exist but have been replaced by other
-# entities (different platform, fixed-duration selects, etc). On entry setup we
+# entities, or removed. On entry setup we
 # drop any matching registry rows so HACS users don't carry stale `unavailable`
 # clutter forward. unique_id format is `{serial}_{key}` per HaloCloudEntity.
 OBSOLETE_ENTITY_KEY_SUFFIXES: tuple[str, ...] = (
-    "_filter_period_minutes",  # replaced by select.*_filter_for_period
-    "_sanitise_period_minutes",  # replaced by select.*_sanitise_for_period
+    "_filter_period_minutes",  # replaced by a select, which was then removed
+    "_sanitise_period_minutes",  # replaced by a select, which was then removed
     "_operating_days",  # 0x0259 correction -> cell_running_hours
     "_today_cell_runtime_minutes",  # 0x0259 correction -> filter_pump_minutes_today
     "_unknown_counter_a",  # 0x0259 correction (removed)
+    "_abort_maintenance_task",  # maintenance programs removed
+    "_sanitise_until_tomorrow",
+    "_filter_for_period",
+    "_sanitise_for_period",
 )
 
 

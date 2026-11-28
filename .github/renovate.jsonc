@@ -1,11 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  // Renovate itself waits for the Validate workflow to pass before it merges,
-  // because main has no branch protection with required status checks. With
-  // platformAutomerge on, GitHub would be asked to merge straight away. Switch
-  // this to true if you add required checks to main.
-  "platformAutomerge": false,
+  // Renovate asks GitHub to merge once the checks the main ruleset requires have
+  // passed (lint, hacs and tests (minimum)). Checks the ruleset does not require,
+  // such as tests (latest), do not hold a merge back. If you drop the required
+  // checks from the ruleset, switch this to false so Renovate waits itself.
+  "platformAutomerge": true,
   "automergeStrategy": "rebase",
   // The Version workflow pushes a version commit onto pull request branches as this
   // author. Without ignoring it Renovate sees a branch someone else edited, and stops

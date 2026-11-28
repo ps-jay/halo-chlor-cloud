@@ -29,7 +29,7 @@
 
 AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes 158 Home Assistant entities (86 sensors, 49 binary sensors, 9 selects, 6 numbers, 7 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
+The integration exposes 157 Home Assistant entities (86 sensors, 49 binary sensors, 8 selects, 6 numbers, 7 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
 
 > [!NOTE]
 > In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.
@@ -57,7 +57,6 @@ This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.co
 | Pump speed write | Implemented, experimental | Manual `Low` / `Medium` / `High` writes exist. They force manual/on behavior and can still revert unexpectedly. |
 | pH and ORP setpoint writes | Implemented, experimental | Bounds are checked, but broader live validation is still needed. |
 | Heater writes | Implemented, experimental | Heater mode and target temperature are exposed if the controller reports heater data. |
-| Acid dosing hold | Implemented, high risk | Resume / hold-for-period control plus the acid reservoir estimate (see below). Use normal water testing as ground truth. |
 | Light, Blade, and Jets writes | Implemented, hardware dependent | Off/Auto/On for Blade and Jets, plus light mode. Disabled by default; only enable if your controller has the accessory. Blade/Jets live state is now read back from the controller (`0x00C9`), so the selects reflect real state, not just last-write. |
 | Light colour / effect | Implemented, hardware dependent | `set_light_colour` / `synchronise_light_colour` services drive per-zone colour/effect, mapped per light model. Only applies to colour-capable light models. |
 | Custom equipment names | Implemented | Built-in valve/GPO labels resolve to user-configured custom names where the controller emits them. Falls back to enum labels gracefully. |
@@ -96,7 +95,6 @@ These are the entities users actively interact with. Cloud-backed writes need a 
 | `heater_mode_select`, `heater_setpoint_control` | select, number | Experimental. Requires heater data from the controller. |
 | `ph_setpoint_control`, `orp_setpoint_control` | number | Experimental. Uses guarded setpoint writes and controller-reported bounds when available. |
 | `light_mode_select`, `blade_mode_select`, `jets_mode_select` | select | Experimental, accessory-dependent, disabled by default. |
-| `acid_dosing_select` | select | Experimental, disabled by default. Dosing controls are not a substitute for water testing. |
 | `connection_pause_select`, `connection_pause_minutes` | select, number | Local HA controls for temporarily releasing the cloud connection. Useful when opening the vendor app. |
 | `pause_cloud_connection`, `resume_cloud_connection` | button | Local HA controls for the same cloud-session release workflow. |
 | `stay_connected_switch` | switch | Local HA control. On keeps one cloud session open; off connects only when needed. See [On-demand connection](#on-demand-connection). |

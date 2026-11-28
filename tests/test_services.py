@@ -195,6 +195,7 @@ OBSOLETE = (
     "_sanitise_until_tomorrow",
     "_filter_for_period",
     "_sanitise_for_period",
+    "_acid_dosing_select",
 )
 
 

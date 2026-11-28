@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - **Maintenance programs.** The Abort Maintenance Task and Sanitise Until Tomorrow buttons, the Filter For Period and Sanitise For Period selects, and the client methods behind them are removed. The removed entities are deleted from the entity registry on the next start. The Filter/Sanitise Remaining sensor is read-only and stays.
+- **Acid dosing hold.** The Acid Dosing Hold select (resume, hold for a period, off indefinitely), the client's `enable_acid_dosing` and `disable_acid_dosing`, and the dosing state they tracked are removed. The select is deleted from the entity registry on the next start. The read-only Acid Dosing Hold Remaining sensor stays, so a hold set from the vendor app still shows.
 - **BLE onboarding.** Firmware 2.7 and newer blocks third-party BLE pairing, so that path could never complete. The config flow now starts at the credentials form (the setup method menu is gone), and `pairing.py`, `ble_advertisement.py`, the manifest's Bluetooth discovery matcher and `bluetooth_adapters` dependency, the BLE strings and the post-pairing settle delay are removed. Entries created by BLE pairing keep working: they only ever needed the cloud credentials. Firmware before 2.7 was already unsupported.
 
 ### Fixed

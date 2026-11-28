@@ -68,21 +68,6 @@ NUMBER_DESCRIPTIONS: tuple[HaloNumberEntityDescription, ...] = (
         update_value_fn=lambda data, value: setattr(data, "orp_setpoint", int(value)),
         is_supported_fn=lambda data: data.orp_setpoint is not None,
     ),
-    HaloNumberEntityDescription(
-        key="heater_setpoint_control",
-        name="Heater Setpoint Control",
-        icon="mdi:thermometer",
-        native_unit_of_measurement="°C",
-        native_min_value=10,
-        native_max_value=40,
-        native_step=1,
-        mode=NumberMode.SLIDER,
-        entity_category=EntityCategory.CONFIG,
-        value_fn=lambda data: data.heater_setpoint_c,
-        set_value_fn=lambda client, value: client.set_heater_setpoint(int(value)),
-        update_value_fn=lambda data, value: setattr(data, "heater_setpoint_c", int(value)),
-        is_supported_fn=lambda data: data.heater_setpoint_c is not None,
-    ),
 )
 
 

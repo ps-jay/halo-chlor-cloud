@@ -311,7 +311,6 @@ class ChlorinatorLiveData:
 # Confirmed command ID: 0x01F4 (500)
 ACTION_CMD_ID = 0x01F4
 LIGHT_CMD_ID = 0x01F5
-HEATER_CMD_ID = 0x01F6
 TIME_CMD_ID = 0x0002
 DATE_CMD_ID = 0x0003
 
@@ -1465,61 +1464,6 @@ class HaloWebSocketClient:
 
     async def set_jets_mode(self, mode: str) -> None:
         await self.set_equipment_mode(JETS_TARGET_ID, mode)
-
-    async def set_heater_off(self) -> None:
-        await self._send_padded_write(
-            HEATER_CMD_ID,
-            b"\x04",
-            refresh_cmd_ids=(HEATER_STATE_CMD_ID,),
-            refresh_delay_seconds=2.5,
-        )
-        self.data.heater_mode = "Off"
-        self.data.heater_on = False
-
-    async def set_heater_on(self) -> None:
-        await self._send_padded_write(
-            HEATER_CMD_ID,
-            b"\x05",
-            refresh_cmd_ids=(HEATER_STATE_CMD_ID,),
-            refresh_delay_seconds=2.5,
-        )
-        self.data.heater_mode = "On"
-        self.data.heater_on = True
-
-    async def increase_heater_setpoint(self) -> None:
-        await self._send_padded_write(
-            HEATER_CMD_ID,
-            b"\x06",
-            refresh_cmd_ids=(HEATER_STATE_CMD_ID,),
-            refresh_delay_seconds=2.5,
-        )
-        if self.data.heater_setpoint_c is not None:
-            self.data.heater_setpoint_c = min(self.data.heater_setpoint_c + 1, 40)
-
-    async def decrease_heater_setpoint(self) -> None:
-        await self._send_padded_write(
-            HEATER_CMD_ID,
-            b"\x07",
-            refresh_cmd_ids=(HEATER_STATE_CMD_ID,),
-            refresh_delay_seconds=2.5,
-        )
-        if self.data.heater_setpoint_c is not None:
-            self.data.heater_setpoint_c = max(self.data.heater_setpoint_c - 1, 10)
-
-    async def set_heater_setpoint(self, target_c: int) -> None:
-        """Set the heater setpoint by stepping to the requested temperature."""
-        if self.data.heater_setpoint_c is None:
-            raise RuntimeError("Heater setpoint is not known yet")
-
-        bounded_target = max(10, min(40, int(target_c)))
-        current = int(self.data.heater_setpoint_c)
-        if bounded_target == current:
-            return
-
-        step_fn = self.increase_heater_setpoint if bounded_target > current else self.decrease_heater_setpoint
-        for _ in range(abs(bounded_target - current)):
-            await step_fn()
-            await _sleep_briefly(0.15)
 
     async def sync_controller_clock(self, when: datetime.datetime | None = None) -> None:
         """Sync the controller date and time using the app-confirmed writes."""

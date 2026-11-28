@@ -342,6 +342,7 @@ OBSOLETE_ENTITY_KEY_SUFFIXES: tuple[str, ...] = (
     "_sanitise_until_tomorrow",
     "_filter_for_period",
     "_sanitise_for_period",
+    "_acid_dosing_select",  # acid dosing hold control removed
 )
 
 

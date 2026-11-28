@@ -81,43 +81,6 @@ TIMER_SEASON_SELECT_DESCRIPTION = HaloSelectEntityDescription(
 )
 
 
-ACID_DOSING_OPTIONS = [
-    "Resume now",
-    "Off 1 minute",
-    "Off 2 minutes",
-    "Off 3 minutes",
-    "Off 4 minutes",
-    "Off 5 minutes",
-    "Off 15 minutes",
-    "Off 30 minutes",
-    "Off 45 minutes",
-    "Off 1 hour",
-    "Off 2 hours",
-    "Off 3 hours",
-    "Off 6 hours",
-    "Off 12 hours",
-    "Off 24 hours",
-    "Off indefinitely",
-]
-
-ACID_DOSING_MINUTES = {
-    "Off 1 minute": 1,
-    "Off 2 minutes": 2,
-    "Off 3 minutes": 3,
-    "Off 4 minutes": 4,
-    "Off 5 minutes": 5,
-    "Off 15 minutes": 15,
-    "Off 30 minutes": 30,
-    "Off 45 minutes": 45,
-    "Off 1 hour": 60,
-    "Off 2 hours": 120,
-    "Off 3 hours": 180,
-    "Off 6 hours": 360,
-    "Off 12 hours": 720,
-    "Off 24 hours": 1440,
-}
-
-
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -134,7 +97,6 @@ async def async_setup_entry(
             HaloActionSelect(coordinator, JETS_SELECT_DESCRIPTION),
             HaloActionSelect(coordinator, HEATER_SELECT_DESCRIPTION),
             HaloActionSelect(coordinator, TIMER_SEASON_SELECT_DESCRIPTION),
-            HaloAcidDosingSelect(coordinator),
             HaloConnectionPauseSelect(coordinator),
         ]
     )
@@ -257,54 +219,6 @@ class HaloActionSelect(HaloCloudEntity, SelectEntity):
             raise HomeAssistantError("This control is not configured")
         async with self.coordinator.async_session() as client:
             await self.entity_description.command_fn(client, option)
-
-
-class HaloAcidDosingSelect(HaloCloudEntity, SelectEntity):
-    """Action select for acid dosing hold presets."""
-
-    _attr_options = ACID_DOSING_OPTIONS
-
-    @property
-    def available(self) -> bool:
-        data = self.coordinator.data
-        return super().available and self.coordinator.controls_available and data is not None and data.acid_dosing_state is not None
-
-    def __init__(self, coordinator: HaloCloudCoordinator) -> None:
-        super().__init__(
-            coordinator,
-            HaloSelectEntityDescription(
-                key="acid_dosing_select",
-                name="Acid Dosing Hold",
-            ),
-        )
-
-    @property
-    def current_option(self) -> str | None:
-        data = self.coordinator.data
-        if data is None:
-            return None
-        if data.acid_dosing_state == "ResumeNow":
-            return "Resume now"
-        if data.acid_dosing_state == "OffIndefinitely":
-            return "Off indefinitely"
-        if data.acid_dosing_state == "OffForPeriod" and data.acid_dosing_hold_minutes is not None:
-            for label, minutes in ACID_DOSING_MINUTES.items():
-                if minutes == data.acid_dosing_hold_minutes:
-                    return label
-        return None
-
-    async def async_select_option(self, option: str) -> None:
-        minutes = 0  # "Off indefinitely"
-        if option not in ("Resume now", "Off indefinitely"):
-            resolved = ACID_DOSING_MINUTES.get(option)
-            if resolved is None:
-                raise ValueError(f"Invalid option: {option}")
-            minutes = resolved
-        async with self.coordinator.async_session() as client:
-            if option == "Resume now":
-                await client.enable_acid_dosing()
-            else:
-                await client.disable_acid_dosing(minutes)
 
 
 _PAUSE_MINUTES = {

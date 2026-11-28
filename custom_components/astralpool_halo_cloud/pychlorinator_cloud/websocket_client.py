@@ -249,7 +249,6 @@ class ChlorinatorLiveData:
     solar_message: str | None = None
     solar_pump_on: bool | None = None
     solar_flush_active: bool | None = None
-    acid_dosing_state: str | None = None  # ResumeNow, OffIndefinitely, OffForPeriod
     acid_dosing_hold_minutes: int | None = None
     # Acid dosing hold countdown (from 0x006a readback)
     acid_dosing_hold_remaining_seconds: int | None = None
@@ -1799,41 +1798,6 @@ class HaloWebSocketClient:
         data = struct.pack("<H", message_code) if message_code else b""
         await self.send_action(9, data)
 
-    async def disable_acid_dosing(self, minutes: int = 0) -> None:
-        if minutes > 0:
-            await self.send_action(
-                11,
-                struct.pack("<i", minutes),
-                refresh_cmd_ids=(MAINTENANCE_STATE_CMD_ID,),
-            )
-            self.data.acid_dosing_state = "OffForPeriod"
-            self.data.acid_dosing_hold_minutes = minutes
-        else:
-            await self.send_action(
-                10,
-                b"\x01",
-                refresh_cmd_ids=(MAINTENANCE_STATE_CMD_ID,),
-            )
-            self.data.acid_dosing_state = "OffIndefinitely"
-            self.data.acid_dosing_hold_minutes = None
-
-    async def enable_acid_dosing(self) -> None:
-        current_state = getattr(self.data, "acid_dosing_state", None)
-        if current_state == "OffIndefinitely":
-            await self.send_action(
-                10,
-                b"\x00",
-                refresh_cmd_ids=(MAINTENANCE_STATE_CMD_ID,),
-            )
-        else:
-            await self.send_action(
-                11,
-                struct.pack("<i", 0),
-                refresh_cmd_ids=(MAINTENANCE_STATE_CMD_ID,),
-            )
-        self.data.acid_dosing_state = "ResumeNow"
-        self.data.acid_dosing_hold_minutes = 0
-
     def _require_known_setpoint_value[T: (int, float)](self, name: str, value: T | None) -> T:
         if value is None:
             raise RuntimeError(
@@ -2476,11 +2440,6 @@ class HaloWebSocketClient:
             self.data.filter_sanitise_remaining_seconds = parsed.get(
                 "filter_remaining_seconds",
                 0,
-            )
-            # Update acid_dosing_state from readback (was previously write-only).
-            self.data.acid_dosing_state = parsed.get(
-                "acid_dosing_state",
-                self.data.acid_dosing_state,
             )
         elif parsed.get("type") == "light_state":
             self.data.light_zone1_mode_raw = parsed.get("zone1_mode_raw")

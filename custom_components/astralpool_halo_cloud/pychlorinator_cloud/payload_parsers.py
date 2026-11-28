@@ -254,17 +254,10 @@ def _parse_dosing_state(data: bytes) -> dict[str, Any]:
     # Filter/sanitise countdown -- [5:8] u24 LE, seconds
     filter_remaining_seconds = data[5] | (data[6] << 8) | (data[7] << 16)
 
-    # Derive acid dosing state from the acid countdown (not the filter one)
-    if acid_hold_remaining_minutes > 0:
-        acid_dosing_state = "OffForPeriod"
-    else:
-        acid_dosing_state = "ResumeNow"
-
     return {
         "type": "dosing_state",
         "acid_hold_remaining_minutes": acid_hold_remaining_minutes,
         "filter_remaining_seconds": filter_remaining_seconds,
-        "acid_dosing_state": acid_dosing_state,
         "state_flag": data[0],
         "mode_byte_3": data[3],
         "mode_byte_4": data[4],

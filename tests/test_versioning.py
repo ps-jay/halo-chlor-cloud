@@ -63,8 +63,13 @@ def test_anything_that_is_not_a_calendar_version_is_refused(raw):
 
 @pytest.fixture
 def manifest(tmp_path):
+    """A copy of the real manifest, starting from a fixed version.
+
+    The Version workflow rewrites the real version on every pull request, so these tests must not
+    depend on what it currently says: a sample version that happens to equal it would look unchanged.
+    """
     path = tmp_path / "manifest.json"
-    path.write_text(MANIFEST.read_text())
+    path.write_text(re.sub(r'("version":\s*")[^"]*(")', r"\g<1>0.0.1\g<2>", MANIFEST.read_text(), count=1))
     return path
 
 

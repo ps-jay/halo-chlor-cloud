@@ -60,6 +60,18 @@ def test_documented_entity_ids_exist():
     assert not missing, f"README documents entity IDs with no matching entity name: {missing}"
 
 
-@pytest.mark.parametrize("stale", ["robmarkoski/pychlorinator-cloud/main/brand", "pbver 2.3"])
+@pytest.mark.parametrize(
+    "stale",
+    [
+        "robmarkoski/pychlorinator-cloud/main/brand",
+        "pbver 2.3",
+        # BLE onboarding was removed.
+        "Pair Mode",
+        "HCHLOR",
+        "Manual credential entry",
+        "If you are on blocked firmware",
+        "BLE adapter and Pair Mode",
+    ],
+)
 def test_readme_has_no_known_stale_claims(stale):
     assert stale not in README

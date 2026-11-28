@@ -48,13 +48,13 @@ Partially reverse-engineered but **not yet fully confirmed**:
 - the action and setpoint formats are now much better understood from the decompiled code
 - a complete, live-confirmed cloud write implementation is still in progress
 
-### BLE pairing
+### Where the credentials come from
 
-Documented, not yet implemented in this package:
+Not implemented in this package:
 
-- the chlorinator generates the cloud password during BLE pairing
-- the password generation flow has been identified from the decompiled app and related BLE parsers
-- this matters for first-time setup when credentials are not already known
+- the chlorinator generates the cloud password during BLE pairing in the vendor app
+- firmware 2.7 and newer gates that pairing behind app attestation, so a third-party client cannot do it
+- you supply the credentials yourself, for example by reading them from the official app
 
 ## Key findings
 
@@ -143,16 +143,14 @@ To connect to a chlorinator you need:
 - username
 - generated device password
 
-That password is created during BLE pairing.
-
-High-level pairing flow:
+That password is created during BLE pairing in the vendor app. This package does not implement pairing; for reference, the flow the app uses is:
 
 1. connect over BLE
 2. send the username using BLE command `719`
 3. receive password fragments using BLE command `720`
 4. concatenate the fragments to form the stored cloud password
 
-If the device has already been added in the mobile app, those credentials can be recovered from traffic or app state during research. A clean implementation of pairing is still planned.
+If the device has already been added in the mobile app, those credentials can be recovered from traffic or app state during research. Firmware 2.7 and newer blocks third-party pairing, so this package does not implement it.
 
 ## How the cloud protocol works
 
@@ -332,7 +330,7 @@ asyncio.run(main())
 ## Known limitations
 
 - write support is not yet fully confirmed
-- BLE pairing/password generation is not yet implemented in-package
+- BLE pairing/password generation is not implemented in this package
 - some cloud-only or BLE-only fields are still being mapped
 - the device does not behave well with concurrent BLE and cloud sessions
 - the vendor could change the cloud protocol at any time
@@ -365,7 +363,6 @@ For a future public release, the likely milestones are:
 - fully documented packet mapping
 - confirmed action writes
 - confirmed setpoint writes
-- optional BLE pairing helper
 - polished Home Assistant integration
 - packaging and distribution
 

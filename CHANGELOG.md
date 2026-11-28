@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `lint` job in the Validate workflow running `yamllint --strict` (default rules) and `actionlint`, with the linters pinned in `requirements-lint.txt`. `services.yaml` now starts with `---` and its one long line is folded, so it passes; the parsed content is unchanged.
 - Ruff for linting and formatting (`pyproject.toml`: Python 3.14, line length 140, an explicit rule set), run by the `lint` job. The code is reformatted and the safe lint fixes applied, with no behaviour change: the syntax tree of every reformatted file is identical. The BLE files are excluded until BLE support is removed. `.git-blame-ignore-revs` hides the mechanical commits from `git blame`.
 
+### Removed
+
+- **BLE onboarding.** Firmware 2.7 and newer blocks third-party BLE pairing, so that path could never complete. The config flow now starts at the credentials form (the setup method menu is gone), and `pairing.py`, `ble_advertisement.py`, the manifest's Bluetooth discovery matcher and `bluetooth_adapters` dependency, the BLE strings and the post-pairing settle delay are removed. Entries created by BLE pairing keep working: they only ever needed the cloud credentials. Firmware before 2.7 was already unsupported.
+
 ### Fixed
 
 - The manifest requirement is now `websockets>=15.0.1` (was `>=12.0`). The client calls `websockets.connect(additional_headers=...)`, which only exists from websockets 14, and Home Assistant 2026.7 itself requires 15.0.1, so no supported install was affected.

@@ -29,7 +29,7 @@
 
 AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes 140 Home Assistant entities (79 sensors, 46 binary sensors, 6 selects, 2 numbers, 6 buttons, 1 switch), two `astralpool_halo_cloud.*` service calls, and a bundled Lovelace card for viewing the timer schedule.
+The integration exposes 138 Home Assistant entities (79 sensors, 46 binary sensors, 4 selects, 2 numbers, 6 buttons, 1 switch), two `astralpool_halo_cloud.*` service calls, and a bundled Lovelace card for viewing the timer schedule.
 
 > [!NOTE]
 > In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.
@@ -54,7 +54,7 @@ This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.co
 | Read-only telemetry | Best covered area | Core state, chemistry, pump, heater, timer readback, lights, and diagnostics are parsed. |
 | System mode write | Implemented, experimental | `Auto -> On -> Auto` has been live tested. Treat `Off` carefully. Known revert/reliability issues are still being investigated. |
 | Pump speed write | Implemented, experimental | Manual `Low` / `Medium` / `High` writes exist. They force manual/on behavior and can still revert unexpectedly. |
-| Light, Blade, and Jets writes | Implemented, hardware dependent | Off/Auto/On for Blade and Jets, plus light mode. Disabled by default; only enable if your controller has the accessory. Blade/Jets live state is now read back from the controller (`0x00C9`), so the selects reflect real state, not just last-write. |
+| Light writes | Implemented, hardware dependent | Light mode, plus colour and effect through the light services. Only useful if your controller has a light. |
 | Light colour / effect | Implemented, hardware dependent | `set_light_colour` / `synchronise_light_colour` services drive per-zone colour/effect, mapped per light model. Only applies to colour-capable light models. |
 | Custom equipment names | Implemented | Built-in valve/GPO labels resolve to user-configured custom names where the controller emits them. Falls back to enum labels gracefully. |
 | Last-known value persistence | Implemented | Most live values restore from the previous HA session on restart. Live-only values (heater setpoint, chemistry watermarks, timer pump speed) stay Unknown until first refresh by design. |
@@ -88,7 +88,7 @@ These are the entities users actively interact with. Cloud-backed writes need a 
 | --- | --- | --- |
 | `mode_select` | select | Experimental. `Auto -> On -> Auto` has been tested on one controller. Pump/system mode revert behavior is still under investigation. |
 | `pump_speed_select` | select | Experimental. Manual `Low`, `Medium`, and `High` writes exist, but reliability is still under investigation. |
-| `light_mode_select`, `blade_mode_select`, `jets_mode_select` | select | Experimental, accessory-dependent, disabled by default. |
+| `light_mode_select` | select | Experimental, accessory-dependent. |
 | `connection_pause_select`, `connection_pause_minutes` | select, number | Local HA controls for temporarily releasing the cloud connection. Useful when opening the vendor app. |
 | `pause_cloud_connection`, `resume_cloud_connection` | button | Local HA controls for the same cloud-session release workflow. |
 | `stay_connected_switch` | switch | Local HA control. On keeps one cloud session open; off connects only when needed. See [On-demand connection](#on-demand-connection). |

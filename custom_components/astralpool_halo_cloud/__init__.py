@@ -177,6 +177,8 @@ OBSOLETE_ENTITY_KEY_SUFFIXES: tuple[str, ...] = (
     "_operating_days",  # 0x0259 correction -> cell_running_hours
     "_today_cell_runtime_minutes",  # 0x0259 correction -> filter_pump_minutes_today
     "_unknown_counter_a",  # 0x0259 correction (removed)
+    "_blade_mode_select",  # jets and blades removed
+    "_jets_mode_select",
     "_heat_demand_schedule",  # heat demand removed
     "_heat_demand_enabled",
     "_heat_demand_window_enabled",

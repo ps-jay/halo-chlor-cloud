@@ -46,22 +46,6 @@ LIGHT_SELECT_DESCRIPTION = HaloSelectEntityDescription(
     command_fn=lambda client, option: client.set_light_mode(option),
 )
 
-BLADE_SELECT_DESCRIPTION = HaloSelectEntityDescription(
-    key="blade_mode_select",
-    name="Blade Mode",
-    options=["Off", "Auto", "On"],
-    value_fn=lambda data: data.blade_mode,
-    command_fn=lambda client, option: client.set_blade_mode(option),
-)
-
-JETS_SELECT_DESCRIPTION = HaloSelectEntityDescription(
-    key="jets_mode_select",
-    name="Jets Mode",
-    options=["Off", "Auto", "On"],
-    value_fn=lambda data: data.jets_mode,
-    command_fn=lambda client, option: client.set_jets_mode(option),
-)
-
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -75,8 +59,6 @@ async def async_setup_entry(
             HaloModeSelect(coordinator),
             HaloPumpSpeedSelect(coordinator),
             HaloActionSelect(coordinator, LIGHT_SELECT_DESCRIPTION),
-            HaloActionSelect(coordinator, BLADE_SELECT_DESCRIPTION),
-            HaloActionSelect(coordinator, JETS_SELECT_DESCRIPTION),
             HaloConnectionPauseSelect(coordinator),
         ]
     )
@@ -183,11 +165,6 @@ class HaloActionSelect(HaloCloudEntity, SelectEntity):
         if data is None or self.entity_description.value_fn is None:
             return None
         value = self.entity_description.value_fn(data)
-        if value is None and self.entity_description.key in {
-            "blade_mode_select",
-            "jets_mode_select",
-        }:
-            return "Off"
         if value in self._attr_options:
             return value
         return None

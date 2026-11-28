@@ -207,8 +207,6 @@ class ChlorinatorLiveData:
     zone2_is_multicolour: bool | None = None
     zone3_is_multicolour: bool | None = None
     zone4_is_multicolour: bool | None = None
-    blade_mode: str | None = None  # Off, Auto, On
-    jets_mode: str | None = None  # Off, Auto, On
     # Solar (cmd 0x04B2 SolarStateCharacteristic; accessory-dependent)
     solar_roof_temp_c: float | None = None
     solar_water_temp_c: float | None = None
@@ -294,7 +292,6 @@ LIGHT_STATE_CMD_ID = 0x012C
 LIGHT_CAPABILITIES_CMD_ID = 0x012D
 TEMPERATURE_CMD_ID = 0x0009
 HEATER_STATE_CMD_ID = 0x044E
-EQUIPMENT_MODE_CMD_ID = 0x00C9  # live GPO/Blade/Jets/valve/relay Off/Auto/On
 SOLAR_STATE_CMD_ID = 0x04B2  # live solar roof/water/solar temps, pump, mode
 EQUIPMENT_PARAMETER_CMD_ID = 0x00CA
 TIMER_CAPABILITIES_CMD_ID = 0x0190
@@ -325,7 +322,6 @@ MANDATORY_REFRESH_CMD_IDS = (
     SETTINGS_CMD_ID,  # 0x0064 — cell model, pump config, dosing capable
     CAPABILITIES_CMD_ID,  # 0x0069 — control types, bounds, capabilities
     MAINTENANCE_STATE_CMD_ID,  # 0x006A — acid dosing hold state
-    EQUIPMENT_MODE_CMD_ID,  # 0x00C9 — live GPO/Blade/Jets/valve/relay modes
     EQUIPMENT_PARAMETER_CMD_ID,  # 0x00CA — live timer pump speed
     TIMER_STATE_CMD_ID,  # 0x0192 — timer profile index
     HEATER_STATE_CMD_ID,  # 0x044E — heater temperature, mode, error
@@ -365,10 +361,6 @@ VENDOR_LIGHT_ACTIONS = {
     "Off": 3,
     "On": 4,
 }
-ACTION_MODES = {1: "Off", 2: "Auto", 3: "On"}
-
-BLADE_TARGET_ID = 6
-JETS_TARGET_ID = 7
 EQUIPMENT_SETUP_CMD_IDS = {GPO_SETUP_CMD_ID, VALVE_SETUP_CMD_ID}
 RECEIVE_WATCHDOG_INTERVAL_SECONDS = 2.0
 # The relay can legitimately pause inbound frames for 10-15s during noisy Wi-Fi
@@ -1265,23 +1257,6 @@ class HaloWebSocketClient:
             raise ValueError(f"Invalid light zone: {zone}")
         await self._send_padded_write(LIGHT_CMD_ID, bytes([6, zone]))
 
-    async def set_equipment_mode(self, target_id: int, mode: str) -> None:
-        """Set a generic equipment target using the 0x01F4 action path."""
-        action = {value: key for key, value in ACTION_MODES.items()}.get(mode)
-        if action is None:
-            raise ValueError(f"Invalid equipment mode: {mode}")
-        await self.send_action(action, bytes([target_id]))
-        if target_id == BLADE_TARGET_ID:
-            self.data.blade_mode = mode
-        elif target_id == JETS_TARGET_ID:
-            self.data.jets_mode = mode
-
-    async def set_blade_mode(self, mode: str) -> None:
-        await self.set_equipment_mode(BLADE_TARGET_ID, mode)
-
-    async def set_jets_mode(self, mode: str) -> None:
-        await self.set_equipment_mode(JETS_TARGET_ID, mode)
-
     async def sync_controller_clock(self, when: datetime.datetime | None = None) -> None:
         """Sync the controller date and time using the app-confirmed writes."""
         local_now = when.astimezone() if when is not None else datetime.datetime.now().astimezone()
@@ -1893,12 +1868,6 @@ class HaloWebSocketClient:
             self.data.pool_volume_l = parsed.get("pool_volume")
             self.data.pool_left_filter_l = parsed.get("pool_left_filter")
             self.data.spa_enabled = parsed.get("spa_enabled")
-        elif parsed.get("type") == "equipment_mode":
-            # Live GPO Off/Auto/On readback — populates Blade (GPO3) / Jets
-            # (GPO4) modes from the controller (was previously write-only
-            # optimistic). None = NotEnabled -> entity unavailable.
-            self.data.blade_mode = parsed.get("blade_mode")
-            self.data.jets_mode = parsed.get("jets_mode")
         elif parsed.get("type") == "solar_state":
             self.data.solar_roof_temp_c = parsed.get("solar_roof_temp_c")
             self.data.solar_water_temp_c = parsed.get("solar_water_temp_c")

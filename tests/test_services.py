@@ -141,6 +141,8 @@ OBSOLETE = (
     "_operating_days",
     "_today_cell_runtime_minutes",
     "_unknown_counter_a",
+    "_blade_mode_select",
+    "_jets_mode_select",
     "_heat_demand_schedule",
     "_heat_demand_enabled",
     "_heat_demand_window_enabled",

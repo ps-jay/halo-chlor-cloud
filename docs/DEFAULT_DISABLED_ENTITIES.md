@@ -7,7 +7,7 @@ a normal user's device page.
 
 **Current status: ALL ENABLED for the testing phase** (2026-07-06). To restore
 the long-term defaults, re-add `entity_registry_enabled_default=False` to the
-entity descriptions for the keys below (66 entities).
+entity descriptions for the keys below (64 entities).
 
 | Platform | Category | Key | Name |
 |---|---|---|---|
@@ -32,8 +32,6 @@ entity descriptions for the keys below (66 entities).
 | binary_sensor | Diagnostic | `standby` | Standby |
 | binary_sensor | Diagnostic | `time_drift` | Time Drift |
 | select | Config | `connection_pause_select` | Connection Hold |
-| select | Control | `blade_mode_select` | Blade Mode |
-| select | Control | `jets_mode_select` | Jets Mode |
 | select | Control | `light_mode_select` | Light Mode |
 | sensor | Diagnostic | `?` | ? |
 | sensor | Diagnostic | `access_level` | Access Level |
@@ -88,6 +86,6 @@ entity descriptions for the keys below (66 entities).
   last_update, controller_datetime): support/debugging.
 - **Timer internals** (timer_profile_index, *_timer_slots, timer_summary):
   advanced scheduling introspection.
-- **Config selects/buttons** (blade/jets/light mode,
+- **Config selects/buttons** (light mode,
   connection hold): moved to Config category; enable
   per preference.

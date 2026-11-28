@@ -17,6 +17,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (
@@ -41,6 +42,7 @@ from .pychlorinator_cloud.exceptions import (
     SignallingUnavailableError,
 )
 from .pychlorinator_cloud.websocket_client import (
+    MEASUREMENTS_CMD_ID,
     ChlorinatorLiveData,
     HaloWebSocketClient,
 )
@@ -131,6 +133,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         self._connection_task: asyncio.Task[None] | None = None
         self._startup_task: asyncio.Task[None] | None = None
         self._started_listener: CALLBACK_TYPE | None = None
+        self._dosing_poll_unsub: CALLBACK_TYPE | None = None
         self._connect_lock = asyncio.Lock()
         self._wake_event = asyncio.Event()
         self._last_connection_issue: str | None = None
@@ -581,6 +584,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             _LOGGER.info("Switching to persistent connection mode")
             self._cancel_idle_timer()
             self._next_connect_at = None
+            self._ensure_dosing_poll()
             await self._ensure_connection_task()
         self.async_set_updated_data(self.client.data)
 
@@ -700,7 +704,29 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             # interval and commands open sessions as needed.
             self.hass.async_create_task(self._async_poll())
             return
+        self._ensure_dosing_poll()
         await self._ensure_connection_task()
+
+    @callback
+    def _ensure_dosing_poll(self) -> None:
+        """Periodically re-read 0x0259 so acid_dosing_ml_today stays fresh.
+
+        The startup/quiet-reconnect refresh reads 0x0259 at most once per session
+        (and skips it once state settles), so the daily dosing counter would
+        otherwise be sampled about once a day. A single read every 10 min while
+        connected is negligible next to the 4s keepalive+0x0002 cadence.
+        """
+        if self._dosing_poll_unsub is not None:
+            return
+        self._dosing_poll_unsub = async_track_time_interval(self.hass, self._async_poll_dosing, datetime.timedelta(minutes=10))
+
+    async def _async_poll_dosing(self, _now: datetime.datetime) -> None:
+        if not self.client.data.connected:
+            return
+        try:
+            await self.client.request_data(MEASUREMENTS_CMD_ID, source="dosing_poll")
+        except Exception:  # noqa: BLE001
+            _LOGGER.debug("Dosing-poll 0x0259 read failed", exc_info=True)
 
     async def _ensure_connection_task(self) -> None:
         """Start the background connection manager if needed."""
@@ -878,6 +904,9 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         """Disconnect the WebSocket client and stop reconnect attempts."""
         _LOGGER.info("Shutting down Halo cloud coordinator")
         self._connection_state = ConnectionState.SHUTTING_DOWN
+        if self._dosing_poll_unsub is not None:
+            self._dosing_poll_unsub()
+            self._dosing_poll_unsub = None
         self._shutdown_event.set()
         self._wake_event.set()
 

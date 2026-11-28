@@ -342,16 +342,15 @@ class HaloAcidDosingSelect(HaloCloudEntity, SelectEntity):
         return None
 
     async def async_select_option(self, option: str) -> None:
-        minutes: int | None = None
+        minutes = 0  # "Off indefinitely"
         if option not in ("Resume now", "Off indefinitely"):
-            minutes = ACID_DOSING_MINUTES.get(option)
-            if minutes is None:
+            resolved = ACID_DOSING_MINUTES.get(option)
+            if resolved is None:
                 raise ValueError(f"Invalid option: {option}")
+            minutes = resolved
         async with self.coordinator.async_session() as client:
             if option == "Resume now":
                 await client.enable_acid_dosing()
-            elif option == "Off indefinitely":
-                await client.disable_acid_dosing(0)
             else:
                 await client.disable_acid_dosing(minutes)
 

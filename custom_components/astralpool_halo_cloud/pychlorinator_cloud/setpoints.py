@@ -95,6 +95,19 @@ def build_setpoint_payload(
     )
 
 
-def build_setpoint_command(**kwargs: int | float) -> bytes:
-    payload = build_setpoint_payload(**kwargs)
+def build_setpoint_command(
+    *,
+    ph_setpoint: float,
+    orp_setpoint: int,
+    pool_chlorine_setpoint: int,
+    acid_setpoint: int,
+    spa_chlorine_setpoint: int,
+) -> bytes:
+    payload = build_setpoint_payload(
+        ph_setpoint=ph_setpoint,
+        orp_setpoint=orp_setpoint,
+        pool_chlorine_setpoint=pool_chlorine_setpoint,
+        acid_setpoint=acid_setpoint,
+        spa_chlorine_setpoint=spa_chlorine_setpoint,
+    )
     return bytes([0x03]) + struct.pack("<H", SETPOINT_CMD_ID) + payload.ljust(17, b"\x00")

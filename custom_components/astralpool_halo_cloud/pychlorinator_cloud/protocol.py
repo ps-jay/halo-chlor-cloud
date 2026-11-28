@@ -7,6 +7,7 @@ import base64
 import json
 import logging
 from collections.abc import Awaitable, Callable
+from typing import Protocol, cast
 
 from .const import KEEPALIVE_INTERVAL_SECONDS, PROTOCOL_VERSION
 from .exceptions import ChlorinatorProtocolError
@@ -19,12 +20,20 @@ PayloadHandler = Callable[[dict[str, object], CommandFrame, DecodedPayload], Awa
 MessageHandler = Callable[[dict[str, object]], Awaitable[None]]
 
 
+class Transport(Protocol):
+    """The datagram transport a session runs over (see `OpenSslDtlsTransport`)."""
+
+    async def send(self, data: bytes) -> None: ...
+
+    async def recv(self) -> bytes: ...
+
+
 class HaloProtocolSession:
     """Manage keepalives, JSON parsing, acking, and payload dispatch."""
 
     def __init__(
         self,
-        transport: object,
+        transport: Transport,
         *,
         on_message: MessageHandler | None = None,
         on_payload: PayloadHandler | None = None,
@@ -83,7 +92,7 @@ class HaloProtocolSession:
         encoded = json.dumps(message, separators=(",", ":")).encode("utf-8")
         await self._transport.send(encoded)
         LOGGER.debug("Sent protocol message: %s", message)
-        return int(message["msgId"])
+        return int(cast("int | str", message["msgId"]))
 
     async def _keepalive_loop(self) -> None:
         while self._running:
@@ -179,7 +188,7 @@ class HaloProtocolSession:
             await self._on_payload(message, frame, decoded)
 
     async def _ack_data_message(self, message: dict[str, object]) -> None:
-        received_msg_id = int(message["msgId"])
+        received_msg_id = int(cast("int | str", message["msgId"]))
         await self._send_json(
             {
                 "cmd": "dataAck",

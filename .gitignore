@@ -42,3 +42,6 @@ uv.lock
 # Test and lint caches
 .pytest_cache/
 .ruff_cache/
+
+# Type checking
+.mypy_cache/

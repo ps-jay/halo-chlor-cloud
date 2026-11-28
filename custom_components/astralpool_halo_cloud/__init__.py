@@ -20,7 +20,7 @@ from homeassistant.helpers import (
 try:
     import voluptuous as vol
 except ModuleNotFoundError:  # pragma: no cover - Home Assistant provides this.
-    vol = None
+    vol = None  # type: ignore[assignment]
 
 from .const import CONF_AREA_ID, CONF_SERIAL_NUMBER, DOMAIN, PLATFORMS
 from .coordinator import HaloCloudCoordinator
@@ -131,7 +131,8 @@ def _as_list(value: Any) -> list[str]:
 
 def _coordinator_by_serial(hass: HomeAssistant, serial_number: str) -> HaloCloudCoordinator | None:
     """Return the loaded coordinator for a chlorinator serial number."""
-    for coordinator in hass.data.get(DOMAIN, {}).values():
+    coordinators: dict[str, HaloCloudCoordinator] = hass.data.get(DOMAIN, {})
+    for coordinator in coordinators.values():
         entry_serial = coordinator._entry.data.get(CONF_SERIAL_NUMBER)
         if entry_serial == serial_number:
             return coordinator

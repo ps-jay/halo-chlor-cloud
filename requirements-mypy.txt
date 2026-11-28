@@ -1,0 +1,4 @@
+# Installed on top of requirements-test-latest.txt by the mypy job in the Validate
+# workflow: mypy checks against the real, latest Home Assistant types.
+# Pinned exactly so Renovate can update it; ranges are never changed.
+mypy==2.4.1

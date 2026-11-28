@@ -611,7 +611,7 @@ def _assemble_custom_name(buf: dict[Any, Any] | None) -> str | None:
     target_length = int(buf.get("length", 0))
     if target_length == 0:
         return ""
-    assembled = buf[0] + buf[1] + buf[2]
+    assembled: bytes = buf[0] + buf[1] + buf[2]
     return assembled[:target_length].decode("utf-8", errors="replace").rstrip("\x00")
 
 
@@ -630,11 +630,11 @@ class HaloWebSocketClient:
         self.password = password
         self.url = url
         self.data = ChlorinatorLiveData()
-        self._ws: websockets.WebSocketClientProtocol | None = None
-        self._receive_task: asyncio.Task | None = None
-        self._keepalive_task: asyncio.Task | None = None
-        self._watchdog_task: asyncio.Task | None = None
-        self._request_all_data_task: asyncio.Task | None = None
+        self._ws: websockets.ClientConnection | None = None
+        self._receive_task: asyncio.Task[None] | None = None
+        self._keepalive_task: asyncio.Task[None] | None = None
+        self._watchdog_task: asyncio.Task[None] | None = None
+        self._request_all_data_task: asyncio.Task[None] | None = None
         self._running = False
         self._connected_at: datetime.datetime | None = None
         self._last_message_received_at: float = 0.0
@@ -1046,6 +1046,7 @@ class HaloWebSocketClient:
         #   refreshes even when settled-bootstrap optimisation skips the rest.
         # - SETTLED_OPTIONAL cmds fire only if we don't already have a settled
         #   bootstrap snapshot.
+        app_like_cmds: tuple[int, ...]
         settled = self._first_payload_seen and self._has_settled_bootstrap_snapshot()
         if settled:
             LOGGER.info("Settled bootstrap snapshot present; sending only mandatory non-pushed cmds in startup refresh")
@@ -1118,7 +1119,7 @@ class HaloWebSocketClient:
             ssl=ssl_context,
         ) as ws:
             await ws.send(_ws_json_dumps({"type": "query", "name": self.serial_number}))
-            resp = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
+            resp: dict[str, Any] = json.loads(await asyncio.wait_for(ws.recv(), timeout=10))
             return resp
 
     async def preflight_availability(self) -> dict[str, Any]:
@@ -1872,7 +1873,7 @@ class HaloWebSocketClient:
             refresh_cmd_ids=(MAINTENANCE_STATE_CMD_ID,),
         )
 
-    def _require_known_setpoint_value(self, name: str, value: int | float | None) -> int | float:
+    def _require_known_setpoint_value[T: (int, float)](self, name: str, value: T | None) -> T:
         if value is None:
             raise RuntimeError(
                 f"Cannot build setpoint write because {name} is not known yet. "
@@ -1927,7 +1928,7 @@ class HaloWebSocketClient:
     async def set_orp_setpoint(self, value: int) -> None:
         await self.write_setpoints(orp_setpoint=value)
 
-    def _require_known_heat_demand_value(self, name: str, value):
+    def _require_known_heat_demand_value[T](self, name: str, value: T | None) -> T:
         if value is None:
             raise RuntimeError(
                 f"Cannot build heat-demand write because {name} is not known yet. "
@@ -2097,7 +2098,7 @@ class HaloWebSocketClient:
                     mismatches,
                 )
 
-    async def _cancel_background_tasks(self, current_task: asyncio.Task | None = None) -> None:
+    async def _cancel_background_tasks(self, current_task: asyncio.Task[None] | None = None) -> None:
         """Cancel client background tasks, skipping the current task when needed."""
         task_names = (
             "_request_all_data_task",

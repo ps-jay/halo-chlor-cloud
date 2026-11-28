@@ -111,7 +111,7 @@ class HaloSignallingClient:
         except (KeyError, ValueError) as exc:
             raise SignallingError(f"Malformed signalling answer: {response}") from exc
 
-    async def _receive_json(self, websocket: Any) -> Mapping[str, object]:
+    async def _receive_json(self, websocket: Any) -> Mapping[str, Any]:
         try:
             raw = await websocket.recv()
         except websockets.WebSocketException as exc:

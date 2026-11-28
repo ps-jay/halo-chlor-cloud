@@ -40,9 +40,7 @@ def parse_scan_response_payload(body: bytes, command_id: int = 0x1001) -> ScanRe
     """
 
     if len(body) < _SCAN_RESPONSE_STRUCT.size:
-        raise ChlorinatorProtocolError(
-            f"Scan response payload too short: {len(body)} bytes"
-        )
+        raise ChlorinatorProtocolError(f"Scan response payload too short: {len(body)} bytes")
     (
         manufacturer_id_lo,
         manufacturer_id_hi,
@@ -101,8 +99,5 @@ def parse_payload(frame: CommandFrame) -> DecodedPayload:
         command_id=frame.command_id,
         command_name=command_name,
         raw_body=frame.body,
-        notes=(
-            "No authoritative command mapping is available for this payload yet. "
-            "The raw body is preserved for downstream analysis."
-        ),
+        notes=("No authoritative command mapping is available for this payload yet. The raw body is preserved for downstream analysis."),
     )

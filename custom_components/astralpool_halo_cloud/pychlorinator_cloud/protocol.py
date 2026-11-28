@@ -65,9 +65,7 @@ class HaloProtocolSession:
     async def send_keepalive(self) -> int:
         """Send a keepalive command."""
 
-        return await self._send_json(
-            {"cmd": "keepAlive", "msgId": self._next_msg_id(), "version": PROTOCOL_VERSION, "payload": {}}
-        )
+        return await self._send_json({"cmd": "keepAlive", "msgId": self._next_msg_id(), "version": PROTOCOL_VERSION, "payload": {}})
 
     async def send_data_command(self, data: bytes) -> int:
         """Wrap a binary command in a Halo JSON `data` message."""

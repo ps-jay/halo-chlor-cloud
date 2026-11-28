@@ -27,9 +27,7 @@ async def test_back_to_back_commands_share_one_connect(make_coordinator):
 
 
 @run_async
-async def test_idle_timer_releases_the_controller_quietly(
-    make_coordinator, coordinator_module, notifications
-):
+async def test_idle_timer_releases_the_controller_quietly(make_coordinator, coordinator_module, notifications):
     coordinator = make_coordinator(ON_DEMAND)
     async with coordinator.async_session():
         pass
@@ -191,9 +189,7 @@ async def test_update_interval_follows_mode_and_poll_option(make_coordinator, op
 
 # -------------------------------------------------- live mode switching
 @run_async
-async def test_switch_off_releases_the_controller_and_stops_the_manager(
-    make_coordinator, notifications
-):
+async def test_switch_off_releases_the_controller_and_stops_the_manager(make_coordinator, notifications):
     coordinator = make_coordinator({"connection_mode": "persistent", "poll_interval_minutes": 15})
     await coordinator._ensure_connection_task()
     await asyncio.sleep(0.1)

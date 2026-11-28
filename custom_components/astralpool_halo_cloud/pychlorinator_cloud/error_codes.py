@@ -197,15 +197,9 @@ ERROR_CODE_TABLE: Final[dict[int, ErrorInfo]] = {
         "Fault",
         "Pump",
     ),
-    150: _info(
-        150, "Pump Fault", "Zodiac pump general fault", _PUMP_SERVICE, "Fault", "Pump"
-    ),
-    151: _info(
-        151, "Pump Fault", "Zodiac pump limit fault", _PUMP_SERVICE, "Fault", "Pump"
-    ),
-    152: _info(
-        152, "Pump Fault", "Zodiac pump voltage fault", _PUMP_SERVICE, "Fault", "Pump"
-    ),
+    150: _info(150, "Pump Fault", "Zodiac pump general fault", _PUMP_SERVICE, "Fault", "Pump"),
+    151: _info(151, "Pump Fault", "Zodiac pump limit fault", _PUMP_SERVICE, "Fault", "Pump"),
+    152: _info(152, "Pump Fault", "Zodiac pump voltage fault", _PUMP_SERVICE, "Fault", "Pump"),
     153: _info(
         153,
         "Pump Fault",
@@ -222,9 +216,7 @@ ERROR_CODE_TABLE: Final[dict[int, ErrorInfo]] = {
         "Fault",
         "Pump",
     ),
-    155: _info(
-        155, "Pump Fault", "Zodiac pump software fault", _PUMP_SERVICE, "Fault", "Pump"
-    ),
+    155: _info(155, "Pump Fault", "Zodiac pump software fault", _PUMP_SERVICE, "Fault", "Pump"),
     156: _info(
         156,
         "Pump Fault",
@@ -241,9 +233,7 @@ ERROR_CODE_TABLE: Final[dict[int, ErrorInfo]] = {
         "Fault",
         "Pump",
     ),
-    158: _info(
-        158, "Pump Fault", "Zodiac pump blocked", _PUMP_SERVICE, "Fault", "Pump"
-    ),
+    158: _info(158, "Pump Fault", "Zodiac pump blocked", _PUMP_SERVICE, "Fault", "Pump"),
     200: _info(
         200,
         "pH Sensor Fault",

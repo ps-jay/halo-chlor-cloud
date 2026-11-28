@@ -215,9 +215,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
 
         now = datetime.datetime.now(datetime.UTC)
         cutoff = now - datetime.timedelta(seconds=_SHORT_SESSION_WINDOW_SECONDS)
-        self._short_session_disconnects = [
-            seen_at for seen_at in self._short_session_disconnects if seen_at >= cutoff
-        ]
+        self._short_session_disconnects = [seen_at for seen_at in self._short_session_disconnects if seen_at >= cutoff]
         self._short_session_disconnects.append(now)
 
         if len(self._short_session_disconnects) >= _SHORT_SESSION_LIMIT:
@@ -258,11 +256,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         background.
         """
         try:
-            serial = (
-                self._entry.data.get(CONF_SERIAL_NUMBER)
-                or self._entry.unique_id
-                or "unknown"
-            )
+            serial = self._entry.data.get(CONF_SERIAL_NUMBER) or self._entry.unique_id or "unknown"
             persistent_notification.async_create(
                 self.hass,
                 title="AstralPool Halo Cloud unreachable",
@@ -294,11 +288,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
     def _dismiss_cloud_unstable_notification(self) -> None:
         """Clear the cloud-unreachable notification on a healthy connect."""
         try:
-            serial = (
-                self._entry.data.get(CONF_SERIAL_NUMBER)
-                or self._entry.unique_id
-                or "unknown"
-            )
+            serial = self._entry.data.get(CONF_SERIAL_NUMBER) or self._entry.unique_id or "unknown"
             persistent_notification.async_dismiss(
                 self.hass,
                 notification_id=f"astralpool_halo_cloud_unreachable_{serial}",
@@ -309,9 +299,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
     @callback
     def _schedule_next_connect(self, delay_seconds: int) -> None:
         """Schedule the earliest next connection attempt."""
-        self._next_connect_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(
-            seconds=max(0, int(delay_seconds))
-        )
+        self._next_connect_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=max(0, int(delay_seconds)))
 
     @callback
     def _apply_post_pair_settle_delay(self) -> None:
@@ -336,8 +324,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         self._next_connect_at = settle_until
         delay = max(1, int((settle_until - now).total_seconds()))
         _LOGGER.info(
-            "BLE pairing completed recently; delaying initial Halo cloud connect for %ss "
-            "while the controller releases its pairing session",
+            "BLE pairing completed recently; delaying initial Halo cloud connect for %ss while the controller releases its pairing session",
             delay,
         )
 
@@ -436,11 +423,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         """Return how long an on-demand session lingers after its last use."""
         return max(
             _ON_DEMAND_MIN_SESSION_SECONDS,
-            int(
-                self._entry.options.get(
-                    CONF_IDLE_DISCONNECT_SECONDS, DEFAULT_IDLE_DISCONNECT_SECONDS
-                )
-            ),
+            int(self._entry.options.get(CONF_IDLE_DISCONNECT_SECONDS, DEFAULT_IDLE_DISCONNECT_SECONDS)),
         )
 
     @property
@@ -448,11 +431,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         """Return the on-demand background refresh interval (0 disables it)."""
         return max(
             0,
-            int(
-                self._entry.options.get(
-                    CONF_POLL_INTERVAL_MINUTES, DEFAULT_POLL_INTERVAL_MINUTES
-                )
-            ),
+            int(self._entry.options.get(CONF_POLL_INTERVAL_MINUTES, DEFAULT_POLL_INTERVAL_MINUTES)),
         )
 
     @property
@@ -467,9 +446,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         return self.client.data.connected
 
     @asynccontextmanager
-    async def async_session(
-        self, *, linger: float | None = None
-    ) -> AsyncIterator[HaloWebSocketClient]:
+    async def async_session(self, *, linger: float | None = None) -> AsyncIterator[HaloWebSocketClient]:
         """Yield a connected client, opening a cloud session first if needed.
 
         Persistent mode requires the always-on session to be up and fails
@@ -498,9 +475,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
     async def _async_ensure_session(self) -> None:
         """Open a cloud session for on-demand use if none is open."""
         if self.is_connection_paused:
-            raise HomeAssistantError(
-                "Cloud connection is paused; resume it before sending commands"
-            )
+            raise HomeAssistantError("Cloud connection is paused; resume it before sending commands")
 
         async with self._connect_lock:
             if self.client.data.connected:
@@ -515,24 +490,18 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
                     await self.client.connect()
                 except asyncio.CancelledError:
                     raise
-                except (SignallingBusyError, SignallingUnavailableError):
+                except SignallingBusyError, SignallingUnavailableError:
                     continue
                 except SignallingAuthenticationError as err:
                     self._connection_state = ConnectionState.DISCONNECTED
-                    raise HomeAssistantError(
-                        f"Cloud authentication failed: {err}"
-                    ) from err
+                    raise HomeAssistantError(f"Cloud authentication failed: {err}") from err
                 except (SignallingRateLimitedError, SignallingDosProtectionError) as err:
                     # Do not retry: hammering a rate-limited relay makes it worse.
                     self._connection_state = ConnectionState.DISCONNECTED
-                    raise HomeAssistantError(
-                        f"Cloud relay refused the connection ({type(err).__name__}): {err}"
-                    ) from err
+                    raise HomeAssistantError(f"Cloud relay refused the connection ({type(err).__name__}): {err}") from err
                 except Exception as err:
                     self._connection_state = ConnectionState.DISCONNECTED
-                    raise HomeAssistantError(
-                        f"Could not connect to the chlorinator cloud: {err}"
-                    ) from err
+                    raise HomeAssistantError(f"Could not connect to the chlorinator cloud: {err}") from err
 
                 self._connection_state = ConnectionState.CONNECTED
                 self._session_started_monotonic = time.monotonic()
@@ -543,10 +512,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
                 return
 
             self._connection_state = ConnectionState.DISCONNECTED
-            raise HomeAssistantError(
-                "Chlorinator is busy or unavailable. If the vendor app is "
-                "connected, close it and try again."
-            )
+            raise HomeAssistantError("Chlorinator is busy or unavailable. If the vendor app is connected, close it and try again.")
 
     async def _async_wait_for_first_data(self, started: datetime.datetime) -> None:
         """Wait briefly for fresh state so writes see current setpoints."""
@@ -607,25 +573,19 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             async with self.async_session(linger=_ON_DEMAND_MIN_SESSION_SECONDS):
                 pass
         except HomeAssistantError as err:
-            self._log_connection_issue(
-                f"poll:{err}", logging.INFO, "On-demand refresh skipped: %s", err
-            )
+            self._log_connection_issue(f"poll:{err}", logging.INFO, "On-demand refresh skipped: %s", err)
 
     @callback
     def _apply_update_interval(self) -> None:
         """Scheduled refreshes only apply in on-demand mode."""
         poll = self.poll_interval_minutes
-        self.update_interval = (
-            datetime.timedelta(minutes=poll) if self.is_on_demand and poll > 0 else None
-        )
+        self.update_interval = datetime.timedelta(minutes=poll) if self.is_on_demand and poll > 0 else None
 
     async def async_set_connection_mode(self, mode: str) -> None:
         """Persist a connection mode and apply it live, without reloading."""
         if mode == self.connection_mode:
             return
-        self.hass.config_entries.async_update_entry(
-            self._entry, options={**self._entry.options, CONF_CONNECTION_MODE: mode}
-        )
+        self.hass.config_entries.async_update_entry(self._entry, options={**self._entry.options, CONF_CONNECTION_MODE: mode})
         await self.async_options_updated()
 
     async def async_options_updated(self) -> None:
@@ -669,11 +629,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         read the user's preferred duration without poking into the config
         entry's options dict directly.
         """
-        return int(
-            self._entry.options.get(
-                CONF_CONNECTION_PAUSE_MINUTES, _DEFAULT_CONNECTION_PAUSE_MINUTES
-            )
-        )
+        return int(self._entry.options.get(CONF_CONNECTION_PAUSE_MINUTES, _DEFAULT_CONNECTION_PAUSE_MINUTES))
 
     @property
     def is_connection_paused(self) -> bool:
@@ -708,15 +664,11 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         async_resume_connection() is called explicitly.
         """
         if minutes <= 0:
-            self._pause_until = datetime.datetime(
-                9999, 12, 31, tzinfo=datetime.UTC
-            )
+            self._pause_until = datetime.datetime(9999, 12, 31, tzinfo=datetime.UTC)
             _LOGGER.info("Pausing Halo cloud connection indefinitely (until explicit resume)")
         else:
             bounded_minutes = max(1, int(minutes))
-            self._pause_until = datetime.datetime.now(
-                datetime.UTC
-            ) + datetime.timedelta(minutes=bounded_minutes)
+            self._pause_until = datetime.datetime.now(datetime.UTC) + datetime.timedelta(minutes=bounded_minutes)
             _LOGGER.info("Pausing Halo cloud connection for %s minute(s)", bounded_minutes)
         self._wake_event.set()
         await self.client.disconnect()
@@ -800,9 +752,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         """
         if self._acid_poll_unsub is not None:
             return
-        self._acid_poll_unsub = async_track_time_interval(
-            self.hass, self._async_poll_acid, datetime.timedelta(minutes=10)
-        )
+        self._acid_poll_unsub = async_track_time_interval(self.hass, self._async_poll_acid, datetime.timedelta(minutes=10))
 
     async def _async_poll_acid(self, _now: datetime.datetime) -> None:
         if not self.client.data.connected:
@@ -820,9 +770,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             self._shutdown_event.clear()
             self._wake_event.clear()
             _LOGGER.info("Creating Halo cloud connection task")
-            self._connection_task = self.hass.async_create_task(
-                self._connection_manager()
-            )
+            self._connection_task = self.hass.async_create_task(self._connection_manager())
         else:
             _LOGGER.debug("Halo cloud connection task already running")
             self._wake_event.set()
@@ -902,9 +850,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             if next_connect_at is not None:
                 now = datetime.datetime.now(datetime.UTC)
                 if now < next_connect_at:
-                    await self._wait_for_retry(
-                        max(1, (next_connect_at - now).total_seconds())
-                    )
+                    await self._wait_for_retry(max(1, (next_connect_at - now).total_seconds()))
                     continue
                 self._next_connect_at = None
 
@@ -936,22 +882,12 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
                     backoff_seed = self._reconnect_backoff_override or backoff
                     self._reconnect_backoff_override = None
                     quiet_reconnect_recovery = self.client._quiet_reconnect
-                    backoff_cap = (
-                        _POST_DISCONNECT_RECONNECT_BACKOFF_MAX
-                        if quiet_reconnect_recovery
-                        else _RECONNECT_BACKOFF_MAX
-                    )
+                    backoff_cap = _POST_DISCONNECT_RECONNECT_BACKOFF_MAX if quiet_reconnect_recovery else _RECONNECT_BACKOFF_MAX
                     effective_seed = min(backoff_seed, backoff_cap)
                     delay = self._compute_backoff(effective_seed)
-                    issue_key = (
-                        f"expected:{type(err).__name__}:{err}:seed={effective_seed}:"
-                        f"quiet={quiet_reconnect_recovery}"
-                    )
+                    issue_key = f"expected:{type(err).__name__}:{err}:seed={effective_seed}:quiet={quiet_reconnect_recovery}"
                     if quiet_reconnect_recovery:
-                        retry_message = (
-                            "Cloud connection deferred (%s: %s); keeping quiet reconnect "
-                            "retries capped, retrying in %.0fs"
-                        )
+                        retry_message = "Cloud connection deferred (%s: %s); keeping quiet reconnect retries capped, retrying in %.0fs"
                     else:
                         retry_message = "Cloud connection deferred (%s: %s); retrying in %.0fs"
                     self._log_connection_issue(
@@ -992,11 +928,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
                     backoff = min(max(backoff, _UNEXPECTED_RECONNECT_BACKOFF_START) * 2, _RECONNECT_BACKOFF_MAX)
 
         if self._connection_state not in (ConnectionState.SHUTTING_DOWN,):
-            self._connection_state = (
-                ConnectionState.CONNECTED
-                if self.client.data.connected
-                else ConnectionState.IDLE
-            )
+            self._connection_state = ConnectionState.CONNECTED if self.client.data.connected else ConnectionState.IDLE
         _LOGGER.info("Halo cloud connection manager stopped")
 
     async def _async_update_data(self) -> ChlorinatorLiveData:
@@ -1028,7 +960,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             self._startup_task.cancel()
             try:
                 await self._startup_task
-            except (asyncio.CancelledError, Exception):
+            except asyncio.CancelledError, Exception:
                 pass
             self._startup_task = None
 
@@ -1041,6 +973,6 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             self._connection_task.cancel()
             try:
                 await self._connection_task
-            except (asyncio.CancelledError, Exception):
+            except asyncio.CancelledError, Exception:
                 pass
             self._connection_task = None

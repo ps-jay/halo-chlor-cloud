@@ -99,9 +99,7 @@ def controller_clock_drift_gt_threshold(
     controller_dt = data.controller_datetime
     now = dt_util.now()
     if controller_dt.tzinfo is None:
-        controller_dt = dt_util.as_local(
-            controller_dt.replace(tzinfo=datetime.UTC)
-        )
+        controller_dt = dt_util.as_local(controller_dt.replace(tzinfo=datetime.UTC))
     delta = abs((dt_util.as_local(controller_dt) - now).total_seconds())
     return delta > (threshold_minutes * 60)
 
@@ -477,10 +475,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up AstralPool Halo Cloud binary sensors."""
     coordinator: HaloCloudCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(
-        HaloCloudBinarySensor(coordinator, description)
-        for description in BINARY_SENSOR_DESCRIPTIONS
-    )
+    async_add_entities(HaloCloudBinarySensor(coordinator, description) for description in BINARY_SENSOR_DESCRIPTIONS)
 
 
 class HaloCloudBinarySensor(HaloCloudEntity, BinarySensorEntity):
@@ -537,10 +532,7 @@ class HaloCloudBinarySensor(HaloCloudEntity, BinarySensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, object] | None:
         """Return optional extra state attributes."""
-        if (
-            self.coordinator.data is None
-            or self.entity_description.attributes_fn is None
-        ):
+        if self.coordinator.data is None or self.entity_description.attributes_fn is None:
             return None
         attributes = self.entity_description.attributes_fn(self.coordinator.data)
         return attributes or None

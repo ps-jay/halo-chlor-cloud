@@ -19,7 +19,5 @@ async def async_register_frontend(hass: HomeAssistant) -> None:
     hass_id = id(hass)
     if hass_id in _REGISTERED_HASS_IDS:
         return
-    await hass.http.async_register_static_paths(
-        [StaticPathConfig(FRONTEND_URL_BASE, str(FRONTEND_DIR), True)]
-    )
+    await hass.http.async_register_static_paths([StaticPathConfig(FRONTEND_URL_BASE, str(FRONTEND_DIR), True)])
     _REGISTERED_HASS_IDS.add(hass_id)

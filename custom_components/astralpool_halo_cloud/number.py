@@ -168,10 +168,7 @@ class HaloCloudSetpointNumber(HaloCloudEntity, NumberEntity):
         """Return whether this setpoint is safe to expose for writes."""
         data = self.coordinator.data
         return (
-            super().available
-            and self.coordinator.controls_available
-            and data is not None
-            and self.entity_description.is_supported_fn(data)
+            super().available and self.coordinator.controls_available and data is not None and self.entity_description.is_supported_fn(data)
         )
 
     @property
@@ -191,9 +188,7 @@ class HaloCloudSetpointNumber(HaloCloudEntity, NumberEntity):
         if data is None:
             raise HomeAssistantError("Chlorinator cloud is not connected")
         if not self.entity_description.is_supported_fn(data):
-            raise HomeAssistantError(
-                "This setpoint is not available for the current device state"
-            )
+            raise HomeAssistantError("This setpoint is not available for the current device state")
 
         try:
             async with self.coordinator.async_session() as client:

@@ -26,9 +26,7 @@ from types import SimpleNamespace
 
 import pytest
 
-INTEGRATION_DIR = (
-    Path(__file__).resolve().parents[1] / "custom_components" / "astralpool_halo_cloud"
-)
+INTEGRATION_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "astralpool_halo_cloud"
 
 NOTIFICATIONS: list[dict] = []
 
@@ -103,7 +101,7 @@ def _install_home_assistant_stubs() -> None:
     _module("homeassistant.helpers")
     _module(
         "homeassistant.helpers.event",
-        async_track_time_interval=lambda *args, **kwargs: (lambda: None),
+        async_track_time_interval=lambda *args, **kwargs: lambda: None,
     )
     _module(
         "homeassistant.helpers.update_coordinator",

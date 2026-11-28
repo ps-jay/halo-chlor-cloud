@@ -42,18 +42,12 @@ if vol is not None:
             vol.Required("enabled"): bool,
             vol.Required("start_hour"): vol.All(int, vol.Range(min=0, max=23)),
             vol.Required("start_min"): vol.All(int, vol.Range(min=0, max=59)),
-            vol.Optional("start_mode", default="Normal"): vol.In(
-                ["Normal", "Dusk", "Dawn"]
-            ),
+            vol.Optional("start_mode", default="Normal"): vol.In(["Normal", "Dusk", "Dawn"]),
             vol.Required("stop_hour"): vol.All(int, vol.Range(min=0, max=23)),
             vol.Required("stop_min"): vol.All(int, vol.Range(min=0, max=59)),
-            vol.Optional("stop_mode", default="Normal"): vol.In(
-                ["Normal", "Dusk", "Dawn"]
-            ),
+            vol.Optional("stop_mode", default="Normal"): vol.In(["Normal", "Dusk", "Dawn"]),
             vol.Required("equipment"): [vol.In(EQUIPMENT_NAMES)],
-            vol.Optional("pump_speed", default="Medium"): vol.In(
-                ["Low", "Medium", "High", "AI"]
-            ),
+            vol.Optional("pump_speed", default="Medium"): vol.In(["Low", "Medium", "High", "AI"]),
             vol.Optional("device_id"): vol.Any(str, [str]),
         }
     )
@@ -64,14 +58,10 @@ if vol is not None:
             vol.Required("enabled"): bool,
             vol.Required("start_hour"): vol.All(int, vol.Range(min=0, max=23)),
             vol.Required("start_min"): vol.All(int, vol.Range(min=0, max=59)),
-            vol.Optional("start_mode", default="Normal"): vol.In(
-                ["Normal", "Dusk", "Dawn"]
-            ),
+            vol.Optional("start_mode", default="Normal"): vol.In(["Normal", "Dusk", "Dawn"]),
             vol.Required("stop_hour"): vol.All(int, vol.Range(min=0, max=23)),
             vol.Required("stop_min"): vol.All(int, vol.Range(min=0, max=59)),
-            vol.Optional("stop_mode", default="Normal"): vol.In(
-                ["Normal", "Dusk", "Dawn"]
-            ),
+            vol.Optional("stop_mode", default="Normal"): vol.In(["Normal", "Dusk", "Dawn"]),
             vol.Required("zones"): [vol.All(int, vol.Range(min=0, max=3))],
             vol.Optional("device_id"): vol.Any(str, [str]),
         }
@@ -115,9 +105,7 @@ else:
     SYNCHRONISE_LIGHT_COLOUR_SCHEMA = None
 
 
-async def _async_apply_area_to_entry_devices(
-    hass: HomeAssistant, entry: ConfigEntry
-) -> None:
+async def _async_apply_area_to_entry_devices(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Apply the configured area to devices created by this config entry."""
     area_id = entry.data.get(CONF_AREA_ID)
     if not area_id:
@@ -150,9 +138,7 @@ def _coordinator_by_serial(hass: HomeAssistant, serial_number: str) -> HaloCloud
     return None
 
 
-def _coordinator_from_device_id(
-    hass: HomeAssistant, device_id: str
-) -> HaloCloudCoordinator | None:
+def _coordinator_from_device_id(hass: HomeAssistant, device_id: str) -> HaloCloudCoordinator | None:
     """Resolve a target device_id to a Halo coordinator."""
     device_registry = dr.async_get(hass)
     device_entry = device_registry.async_get(device_id)
@@ -164,16 +150,12 @@ def _coordinator_from_device_id(
     return None
 
 
-def _resolve_service_coordinator(
-    hass: HomeAssistant, call: ServiceCall
-) -> HaloCloudCoordinator:
+def _resolve_service_coordinator(hass: HomeAssistant, call: ServiceCall) -> HaloCloudCoordinator:
     """Resolve a service target to exactly one coordinator."""
     device_ids = _as_list(call.data.get("device_id"))
     if device_ids:
         coordinators = [
-            coordinator
-            for device_id in device_ids
-            if (coordinator := _coordinator_from_device_id(hass, device_id)) is not None
+            coordinator for device_id in device_ids if (coordinator := _coordinator_from_device_id(hass, device_id)) is not None
         ]
         if len(coordinators) == 1:
             return coordinators[0]
@@ -185,9 +167,7 @@ def _resolve_service_coordinator(
     raise HomeAssistantError("Target an AstralPool Halo Cloud device")
 
 
-async def _async_handle_write_heat_demand(
-    hass: HomeAssistant, call: ServiceCall
-) -> None:
+async def _async_handle_write_heat_demand(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle the write_heat_demand service."""
     coordinator = _resolve_service_coordinator(hass, call)
     kwargs: dict[str, Any] = {}
@@ -215,9 +195,7 @@ async def _async_handle_write_heat_demand(
         raise HomeAssistantError(f"Could not write heat-demand settings: {err}") from err
 
 
-async def _async_handle_set_light_colour(
-    hass: HomeAssistant, call: ServiceCall
-) -> None:
+async def _async_handle_set_light_colour(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle the set_light_colour service."""
     coordinator = _resolve_service_coordinator(hass, call)
     try:
@@ -232,9 +210,7 @@ async def _async_handle_set_light_colour(
         raise HomeAssistantError(f"Could not set light colour: {err}") from err
 
 
-async def _async_handle_synchronise_light_colour(
-    hass: HomeAssistant, call: ServiceCall
-) -> None:
+async def _async_handle_synchronise_light_colour(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle the synchronise_light_colour service."""
     coordinator = _resolve_service_coordinator(hass, call)
     try:
@@ -248,9 +224,7 @@ async def _async_handle_synchronise_light_colour(
         raise HomeAssistantError(f"Could not synchronise light colour: {err}") from err
 
 
-async def _async_handle_write_equipment_timer(
-    hass: HomeAssistant, call: ServiceCall
-) -> None:
+async def _async_handle_write_equipment_timer(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle the write_equipment_timer service."""
     coordinator = _resolve_service_coordinator(hass, call)
     try:
@@ -274,9 +248,7 @@ async def _async_handle_write_equipment_timer(
         raise HomeAssistantError(f"Could not write equipment timer: {err}") from err
 
 
-async def _async_handle_write_lighting_timer(
-    hass: HomeAssistant, call: ServiceCall
-) -> None:
+async def _async_handle_write_lighting_timer(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle the write_lighting_timer service."""
     coordinator = _resolve_service_coordinator(hass, call)
     try:
@@ -375,9 +347,7 @@ def _async_purge_obsolete_entities(hass: HomeAssistant, entry: ConfigEntry) -> N
     call on every setup. Logs each removal at INFO so a user sees what cleared.
     """
     registry = er.async_get(hass)
-    for entity_entry in er.async_entries_for_config_entry(
-        registry, entry.entry_id
-    ):
+    for entity_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
         if entity_entry.platform != DOMAIN:
             continue
         unique_id = entity_entry.unique_id or ""
@@ -414,9 +384,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def _async_handle_hass_stop(_: object) -> None:
         await coordinator.async_shutdown()
 
-    entry.async_on_unload(
-        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _async_handle_hass_stop)
-    )
+    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, _async_handle_hass_stop))
 
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

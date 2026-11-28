@@ -58,9 +58,7 @@ class AcidReservoirTracker:
             data = None
 
         if data:
-            self.bottle_size_l = float(
-                data.get("bottle_size_l", DEFAULT_BOTTLE_LITRES)
-            )
+            self.bottle_size_l = float(data.get("bottle_size_l", DEFAULT_BOTTLE_LITRES))
             self.remaining_ml = float(
                 data.get(
                     "remaining_ml",
@@ -69,9 +67,7 @@ class AcidReservoirTracker:
             )
 
             raw = data.get("last_refill")
-            self.last_refill = (
-                dt_util.parse_datetime(raw) if raw else None
-            )
+            self.last_refill = dt_util.parse_datetime(raw) if raw else None
 
             # Read the current key first. Fall back to the legacy
             # ``last_seconds_today`` key so existing stored reservoir state from
@@ -89,11 +85,7 @@ class AcidReservoirTracker:
             {
                 "bottle_size_l": self.bottle_size_l,
                 "remaining_ml": self.remaining_ml,
-                "last_refill": (
-                    self.last_refill.isoformat()
-                    if self.last_refill
-                    else None
-                ),
+                "last_refill": (self.last_refill.isoformat() if self.last_refill else None),
                 "last_dosing_today": self._last_dosing_today,
             }
         )
@@ -112,11 +104,7 @@ class AcidReservoirTracker:
             return False
 
         # The counter resets at the controller's day rollover.
-        delta = (
-            dosing_today - prev
-            if dosing_today >= prev
-            else dosing_today
-        )
+        delta = dosing_today - prev if dosing_today >= prev else dosing_today
 
         changed = False
 
@@ -189,9 +177,7 @@ class AcidReservoirTracker:
         if self.last_refill is None:
             return None
 
-        return (
-            dt_util.utcnow() - self.last_refill
-        ).total_seconds() / 86400.0
+        return (dt_util.utcnow() - self.last_refill).total_seconds() / 86400.0
 
     def avg_daily_ml(self) -> float | None:
         days = self._days_since_refill()
@@ -199,10 +185,7 @@ class AcidReservoirTracker:
         if days is None or days < 0.5:
             return None
 
-        consumed = (
-            self.bottle_size_l * 1000.0
-            - self.remaining_ml
-        )
+        consumed = self.bottle_size_l * 1000.0 - self.remaining_ml
 
         if consumed <= 0:
             return None

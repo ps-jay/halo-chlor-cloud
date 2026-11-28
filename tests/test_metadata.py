@@ -31,4 +31,3 @@ def test_strings_and_english_translation_match():
 def test_hacs_declares_the_minimum_home_assistant_version():
     declared = _load(ROOT / "hacs.json")["homeassistant"]
     assert tuple(int(part) for part in declared.split(".")) >= (2026, 7, 1)
-

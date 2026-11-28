@@ -63,7 +63,4 @@ class HaloCloudEntity(CoordinatorEntity[HaloCloudCoordinator]):
         Entities remain unavailable until the first successful live payload is
         received, then retain last-known values across disconnects/contention.
         """
-        return (
-            self.coordinator.data is not None
-            and self.coordinator.data.last_update is not None
-        )
+        return self.coordinator.data is not None and self.coordinator.data.last_update is not None

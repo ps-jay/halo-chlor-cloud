@@ -1834,45 +1834,6 @@ class HaloWebSocketClient:
         self.data.acid_dosing_state = "ResumeNow"
         self.data.acid_dosing_hold_minutes = 0
 
-    async def start_sanitise_until_timer_tomorrow(self) -> None:
-        """Sanitise until the first scheduled timer slot tomorrow."""
-        await self.send_action(
-            22,
-            b"",
-            refresh_cmd_ids=(MAINTENANCE_STATE_CMD_ID,),
-        )
-
-    async def start_filter_for_period(self, minutes: int) -> None:
-        """Filter (no chlorination) for the given period in minutes."""
-        if minutes <= 0 or minutes > 10080:
-            raise ValueError(f"Invalid filter period: {minutes}")
-        await self.send_action(
-            23,
-            struct.pack("<i", minutes),
-            refresh_cmd_ids=(MAINTENANCE_STATE_CMD_ID,),
-        )
-
-    async def start_sanitise_for_period(self, minutes: int) -> None:
-        """Sanitise (with chlorination) for the given period in minutes."""
-        if minutes <= 0 or minutes > 10080:
-            raise ValueError(f"Invalid sanitise period: {minutes}")
-        await self.send_action(
-            31,
-            struct.pack("<i", minutes),
-            refresh_cmd_ids=(MAINTENANCE_STATE_CMD_ID,),
-        )
-
-    # TODO(v1.7): Add action 24 (SanitiseAndCleanForPeriod) only after a
-    # capture confirms the controller has a configured cleaner-pump GPO.
-
-    async def abort_maintenance_task(self) -> None:
-        """Cancel any active sanitise/filter maintenance task."""
-        await self.send_action(
-            21,
-            b"",
-            refresh_cmd_ids=(MAINTENANCE_STATE_CMD_ID,),
-        )
-
     def _require_known_setpoint_value[T: (int, float)](self, name: str, value: T | None) -> T:
         if value is None:
             raise RuntimeError(

@@ -35,3 +35,7 @@ Thumbs.db
 
 # Local development secrets (never tracked)
 custom_components/astralpool_halo_cloud/pychlorinator_cloud/_local_secrets.py
+
+# Test and lint caches
+.pytest_cache/
+.ruff_cache/

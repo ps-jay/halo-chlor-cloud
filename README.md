@@ -9,14 +9,14 @@
 >
 > **This fork requires Halo Chlor firmware `2.7` or newer.** The controller reports its version in `buildinfo.pbver` during cloud connection, and the Firmware Version sensor shows it. Older firmware is not supported. Controller variants, regions, and accessory combinations are untested. See [Firmware Compatibility](#firmware-compatibility).
 >
-> **Strong recommendation: do NOT use this. Use a BLE-based integration instead.** The cloud path is contended, brittle, depends on internet access, and depends on Astral's servers. The vendor backend appears to allow very limited simultaneous sessions.
+> **If your firmware allows it, a BLE-based integration is the better choice.** The cloud path is contended, brittle, depends on internet access, and depends on Astral's servers. The vendor backend appears to allow very limited simultaneous sessions. Firmware `2.7` and newer, which this fork requires, blocks third-party BLE pairing (see [Firmware Compatibility](#firmware-compatibility)), so the cloud is the only route there.
 >
 > **DO NOT run this integration and a BLE integration against the same chlorinator at the same time. Pick one.** Running both can cause cloud disconnects, BLE pairing failures, and unpredictable controller state.
 >
 > This project is not affiliated with AstralPool, Astral, Fluidra, or Astral Labs. Astral can change the backend or device protocol at any time and this may stop working.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/robmarkoski/pychlorinator-cloud/main/brand/logo.png" alt="AstralPool Halo Cloud logo" width="540">
+  <img src="https://raw.githubusercontent.com/ps-jay/halo-chlor-cloud/main/brand/logo.png" alt="AstralPool Halo Cloud logo" width="540">
 </p>
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
@@ -27,12 +27,21 @@
 
 ## What It Does
 
-AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: BLE is used only during onboarding to retrieve the device-generated cloud credentials, then normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`.
+AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials manually because BLE onboarding cannot complete on that firmware. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes around 165 Home Assistant entities (88 sensors, 49 binary sensors, 11 selects, 6 numbers, 9 buttons), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
+The integration exposes around 165 Home Assistant entities (88 sensors, 49 binary sensors, 11 selects, 6 numbers, 9 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
 
 > [!NOTE]
 > In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.
+
+### About this fork
+
+This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.com/robmarkoski/pychlorinator-cloud). Compared with upstream it adds:
+
+- **Manual credential entry** as an option on the first config-flow screen, for firmware `2.7`+ where BLE onboarding is blocked (based on [@davidbell81](https://github.com/davidbell81)'s work).
+- **On-demand connection mode** and a **Stay Connected** switch, so Home Assistant does not hold the single cloud session permanently. See [On-demand connection](#on-demand-connection).
+- **Acid dosing in millilitres** for firmware 2.7 (from [upstream PR #5](https://github.com/robmarkoski/pychlorinator-cloud/pull/5) by trevvv123), with support for older firmware removed.
+- A minimum of Home Assistant `2026.7.1` and Python `3.14.2`, and unit tests that run in CI.
 
 ## Current Status
 
@@ -40,7 +49,9 @@ The integration exposes around 165 Home Assistant entities (88 sensors, 49 binar
 | --- | --- | --- |
 | Cloud connection and live updates | Working on one controller | Uses the vendor WebSocket signalling path. The client mimics the vendor's post-connect "vomit" handshake (`0x006B` + `0x0005`) and uses an escalating post-disconnect cooldown; a multi-day soak on one controller held mostly 15–30 minute sessions with automatic recovery from the relay's periodic kicks. Cloud contention is still the main reliability risk. |
 | Acid reservoir tracking | Implemented | HA-side estimate of remaining acid, driven by the controller's daily dosing (there is no tank-level sensor in the protocol). Set your bottle size, press **Log Acid Refill** when you replace it, and the integration tracks remaining volume, % left, used-today, average daily use, and days remaining. The controller's daily dosing counter is read directly in millilitres (firmware 2.7+), matching the panel's "Dosing Pump: N ml today". |
-| BLE onboarding | Implemented, needs broader testing | Used to register a username and retrieve the generated cloud password. |
+| BLE onboarding | Cannot complete on firmware 2.7+ | Inherited from upstream and kept in the code. It works only on firmware `2.3` and earlier, which this fork does not support. See [Firmware Compatibility](#firmware-compatibility). |
+| Manual credential entry | Implemented | The supported way to onboard on firmware `2.7`+. Offered on the first config-flow screen. |
+| On-demand connection and Stay Connected switch | Implemented, not verified on hardware | Connects only to send a command or refresh state, then releases the chlorinator. Whether frequent client-initiated disconnects affect the cloud relay is not established. See [On-demand connection](#on-demand-connection). |
 | Read-only telemetry | Best covered area | Core state, chemistry, pump, heater, timer readback, lights, and diagnostics are parsed. |
 | System mode write | Implemented, experimental | `Auto -> On -> Auto` has been live tested. Treat `Off` carefully. Known revert/reliability issues are still being investigated. |
 | Pump speed write | Implemented, experimental | Manual `Low` / `Medium` / `High` writes exist. They force manual/on behavior and can still revert unexpectedly. |
@@ -60,21 +71,24 @@ The integration exposes around 165 Home Assistant entities (88 sensors, 49 binar
 
 ## Entity Catalogue
 
-Entity IDs use the Home Assistant device name chosen during setup. The default name is `halo_<serial>` where `<serial>` is your controller's reported serial number. Example object IDs look like (substitute your serial for `<SERIAL>`):
+Home Assistant builds an entity ID from the **device name** chosen during setup plus the entity's **display name**. The default device name is `Halo <serial>`, which gives the prefix `halo_<serial>`.
+
+The tables below list each entity's **key**, the stable suffix of its unique ID (`<serial>_<key>`). The key is often not the same as the display name, so it is not always the end of the entity ID. For example (substitute your serial for `<SERIAL>`):
 
 ```text
-sensor.halo_<SERIAL>_ph_measurement
-select.halo_<SERIAL>_mode_select
-number.halo_<SERIAL>_ph_setpoint_control
-binary_sensor.halo_<SERIAL>_connected
-button.halo_<SERIAL>_pause_cloud_connection
+sensor.halo_<SERIAL>_ph                       key: ph_measurement
+select.halo_<SERIAL>_system_mode              key: mode_select
+number.halo_<SERIAL>_ph_setpoint              key: ph_setpoint_control
+binary_sensor.halo_<SERIAL>_cloud_connected   key: connected
+button.halo_<SERIAL>_pause_cloud_connection   key: pause_cloud_connection
+switch.halo_<SERIAL>_stay_connected           key: stay_connected_switch
 ```
 
-If you rename the device, the `halo_<SERIAL>` prefix will be different.
+To find an entity's ID, open **Settings → Devices & services → AstralPool Halo Cloud** and select the device. If you rename the device the prefix changes, and an entity that already has an ID in your registry keeps it.
 
 ### System Control Writes
 
-These are the entities users actively interact with. All cloud-backed writes require the cloud session to be connected unless noted.
+These are the entities users actively interact with. Cloud-backed writes need a cloud session. In persistent mode it must already be connected; in on-demand mode one is opened when you use the control.
 
 | Entity keys | Type | Stability |
 | --- | --- | --- |
@@ -87,6 +101,8 @@ These are the entities users actively interact with. All cloud-backed writes req
 | `connection_pause_select`, `connection_pause_minutes` | select, number | Local HA controls for temporarily releasing the cloud connection. Useful when opening the vendor app. |
 | `filter_for_period`, `sanitise_for_period` | select | Fixed-duration maintenance program starts. Options match the Acid Dosing Hold time increments. |
 | `pause_cloud_connection`, `resume_cloud_connection` | button | Local HA controls for the same cloud-session release workflow. |
+| `stay_connected_switch` | switch | Local HA control. On keeps one cloud session open; off connects only when needed. See [On-demand connection](#on-demand-connection). |
+| `dismiss_info_message` | button | Dismisses the controller's current info/error message (named *Hide Error*). |
 | `sync_controller_time` | button | Experimental. Writes controller date/time from Home Assistant host time. |
 
 ### Live State Sensors
@@ -128,7 +144,7 @@ These are intended for advanced troubleshooting (see the pre-release note above 
 
 | Purpose | Entity keys |
 | --- | --- |
-| Protocol and access | `access_level`, `protocol_version`, `firmware_version` |
+| Protocol and access | `access_level`, `protocol_version`, `firmware_version`, `wifi_rssi` (WiFi signal strength) |
 | Cell and board | `cell_level`, `cell_current`, `cell_reversal_count`, `cell_running_hours`, `low_salt_cell_running_hours`, `board_temperature`, `filter_pump_minutes_today`, `power_board_runtime_hours` |
 | Chemistry watermarks | `highest_ph_measured`, `lowest_ph_measured`, `highest_orp_measured`, `lowest_orp_measured` |
 | Control model | `ph_control_type`, `chlorine_control_type`, `pool_volume`, `litres_left_to_filter`, `salt_error_raw` |
@@ -165,7 +181,7 @@ The controller reports the acid dosed today (`0x0259`, in millilitres on firmwar
 
 ## Services
 
-All services are under the `astralpool_halo_cloud` domain and target one Halo device via `device_id` (if you only have one Halo, it is resolved automatically). They require an active cloud session.
+All services are under the `astralpool_halo_cloud` domain and target one Halo device via `device_id` (if you only have one Halo, it is resolved automatically). In persistent mode they require an active cloud session; in on-demand mode they open one.
 
 | Service | Purpose | Key fields |
 | --- | --- | --- |
@@ -225,34 +241,36 @@ type: entities
 title: Pool
 show_header_toggle: false
 entities:
-  - entity: binary_sensor.halo_<SERIAL>_connected
+  - entity: binary_sensor.halo_<SERIAL>_cloud_connected
     name: Cloud connected
+  - entity: switch.halo_<SERIAL>_stay_connected
+    name: Stay connected
   - entity: sensor.halo_<SERIAL>_info_message
     name: Info
   - entity: sensor.halo_<SERIAL>_error_message
     name: Error
   - type: divider
-  - entity: select.halo_<SERIAL>_mode_select
+  - entity: select.halo_<SERIAL>_system_mode
     name: System mode
-  - entity: sensor.halo_<SERIAL>_mode
+  - entity: sensor.halo_<SERIAL>_system_mode
     name: Mode readback
-  - entity: select.halo_<SERIAL>_pump_speed_select
+  - entity: select.halo_<SERIAL>_manual_pump_speed
     name: Manual pump speed
-  - entity: sensor.halo_<SERIAL>_current_operating_speed
+  - entity: sensor.halo_<SERIAL>_pump_speed
     name: Current operating speed
   - type: divider
   - entity: sensor.halo_<SERIAL>_water_temperature
     name: Water temperature
-  - entity: sensor.halo_<SERIAL>_ph_measurement
+  - entity: sensor.halo_<SERIAL>_ph
     name: pH
-  - entity: number.halo_<SERIAL>_ph_setpoint_control
+  - entity: number.halo_<SERIAL>_ph_setpoint
     name: pH setpoint
   - entity: sensor.halo_<SERIAL>_orp_measurement
     name: ORP
-  - entity: number.halo_<SERIAL>_orp_setpoint_control
+  - entity: number.halo_<SERIAL>_orp_setpoint
     name: ORP setpoint
   - type: divider
-  - entity: select.halo_<SERIAL>_heater_mode_select
+  - entity: select.halo_<SERIAL>_heater_mode_control
     name: Heater mode
   - entity: number.halo_<SERIAL>_heater_setpoint_control
     name: Heater setpoint
@@ -261,7 +279,7 @@ entities:
   - entity: sensor.halo_<SERIAL>_heater_water_temperature
     name: Heater water temperature
   - type: divider
-  - entity: number.halo_<SERIAL>_connection_pause_minutes
+  - entity: number.halo_<SERIAL>_cloud_pause_duration
     name: Cloud pause duration
   - entity: button.halo_<SERIAL>_pause_cloud_connection
     name: Pause cloud connection
@@ -324,9 +342,9 @@ You need an Android phone with the app already paired to the chlorinator, and a 
 > [!WARNING]
 > These credentials are bearer secrets. Anyone holding them can control the chlorinator through the cloud. Do not share them, commit them, or paste them into chat, issues or screenshots.
 
-Then in Home Assistant: **Settings → Devices & Services → Add Integration → AstralPool Halo Cloud**, choose **Manual credential entry (advanced)**, and paste the serial number, username and password.
+Then follow [Integration Setup](#integration-setup) and choose **Manual credential entry (advanced)**.
 
-The cloud allows one concurrent connection per chlorinator. If the official app is connected while Home Assistant is, one of them gets disconnected. Use the **Pause cloud connection** button or select to free the controller for the phone.
+The cloud allows one concurrent connection per chlorinator. If the official app is connected while Home Assistant is, one of them gets disconnected. Use the **Stay Connected** switch (off) for [on-demand connection](#on-demand-connection), or the **Pause cloud connection** button or select, to free the controller for the phone.
 
 Credit to [@davidbell81](https://github.com/davidbell81) for the original manual-credential work this section is based on.
 
@@ -381,9 +399,11 @@ Caveats:
 
 ### Credential Model
 
-This integration does **not** use your AstralPool app account email and password.
+This integration does **not** use your AstralPool app account email and password. It needs three values from the controller: its serial number, a username, and a generated device password.
 
-The normal setup flow is a hybrid:
+On firmware `2.7` and newer, which this fork requires, you supply them with **Manual credential entry**, after reading them from the official Android app (see [Extracting the credentials from the official app](#extracting-the-credentials-from-the-official-app)).
+
+For reference, upstream's BLE flow (firmware `2.3` and earlier, which this fork does not support) obtains them like this:
 
 1. Home Assistant discovers the chlorinator over BLE.
 2. You put the chlorinator into Pair Mode.
@@ -393,8 +413,6 @@ The normal setup flow is a hybrid:
 6. Home Assistant stores the serial number, chosen username, and generated device password.
 7. Normal operation then switches to the cloud WebSocket.
 
-Manual credential entry is offered on the first screen of the config flow for people who already know the serial number, username, and generated device password (see [If you are on blocked firmware](#if-you-are-on-blocked-firmware)). Most users will not have those credentials until BLE pairing has succeeded.
-
 ### HACS Install
 
 1. Open **HACS** in Home Assistant.
@@ -402,7 +420,7 @@ Manual credential entry is offered on the first screen of the config flow for pe
 3. Add this repository:
 
    ```text
-   https://github.com/robmarkoski/pychlorinator-cloud
+   https://github.com/ps-jay/halo-chlor-cloud
    ```
 
 4. Set the repository type to **Integration**.
@@ -410,30 +428,45 @@ Manual credential entry is offered on the first screen of the config flow for pe
 6. Install it.
 7. Restart Home Assistant before adding or reloading the integration.
 
-### Integration Setup and Pairing
+### Integration Setup
 
-1. In Home Assistant, go to **Settings -> Devices & Services**.
-2. Choose **Add Integration**.
-3. Search for **AstralPool Halo Cloud**.
-4. Home Assistant will look for BLE devices advertising as `HCHLOR`.
-5. When the integration says it found the chlorinator, press **Submit** in Home Assistant first.
-6. Immediately enable **Pair Mode** on the chlorinator panel.
-7. Choose a username when prompted. Keep it 14 characters or less. The default `HAUser` is fine.
-8. Wait for BLE pairing to complete. The integration registers the username and receives the generated cloud password.
-9. Choose the Home Assistant device name and optional area.
-10. Wait for Home Assistant to create entities. After BLE pairing, the integration deliberately waits about one minute before the first cloud connection so the controller can finish releasing its pairing session.
+#### Manual credential entry (firmware 2.7+)
+
+1. Get your serial number, username and password (see [Extracting the credentials from the official app](#extracting-the-credentials-from-the-official-app)).
+2. In Home Assistant, go to **Settings → Devices & Services**.
+3. Choose **Add Integration** and search for **AstralPool Halo Cloud**.
+4. On the first screen choose **Manual credential entry (advanced)**.
+5. Paste the serial number, username and password. Home Assistant checks them against the cloud before continuing; `Could not connect to the chlorinator` means the credentials are wrong or the chlorinator is offline.
+6. Choose the Home Assistant device name and optional area.
+7. Home Assistant creates the entities and opens the cloud session.
+
+Afterwards, open **Configure** on the integration if you want [on-demand connection](#on-demand-connection).
+
+#### BLE pairing (firmware 2.3 and earlier, not supported by this fork)
+
+Kept for reference from upstream. This cannot complete on firmware `2.7` and newer.
+
+1. Choose **BLE pairing** on the first config-flow screen. Home Assistant looks for BLE devices advertising as `HCHLOR`.
+2. When the integration says it found the chlorinator, press **Submit** in Home Assistant first.
+3. Immediately enable **Pair Mode** on the chlorinator panel.
+4. Choose a username when prompted. Keep it 14 characters or less. The default `HAUser` is fine.
+5. Wait for BLE pairing to complete. The integration registers the username and receives the generated cloud password.
+6. Choose the Home Assistant device name and optional area.
+7. Wait for Home Assistant to create entities. After BLE pairing, the integration deliberately waits about one minute before the first cloud connection so the controller can finish releasing its pairing session.
 
 ### Verification
 
 After setup:
 
-- `binary_sensor.<device>_connected` should turn on when the cloud session is active.
+- `binary_sensor.<device>_cloud_connected` should turn on when the cloud session is active. In on-demand mode it is off between sessions, which is expected.
 - `sensor.<device>_last_update` should populate after live data arrives.
 - `sensor.<device>_info_message` should become something other than `unknown` once the first state payload is parsed.
 - Core chemistry and temperature sensors should populate if the controller is reporting those values.
-- Write controls should stay unavailable until the cloud session is connected and the needed readbacks are known.
+- In persistent mode, write controls stay unavailable until the cloud session is connected and the needed readbacks are known. In on-demand mode they stay available and open a session when used.
 
 ### Common Install Pitfalls
+
+The first four rows apply only to BLE onboarding, which this fork does not support.
 
 | Symptom | Likely cause | What to try |
 | --- | --- | --- |
@@ -443,13 +476,14 @@ After setup:
 | Cloud does not connect immediately after pairing | Normal post-pair cloud settle delay | Wait about one minute. The integration delays the first cloud connection after BLE pairing so the controller can finish releasing its pairing session. |
 | `AstralPool Halo Cloud unreachable` notification appears, sessions die after 5 to 30 seconds, controls go unavailable | The AstralPool cloud relay (`*.connectmypool.com.au`) is degraded, or the controller's cloud bridge is stuck | First check whether it is a server problem: open the official **AstralPool Halo Chlor** app and try to connect. If the official app also cannot hold a connection (or only Bluetooth works), the cloud relay or the controller bridge is unhealthy. The integration keeps retrying with backoff. If this goes on for a while and the official app also fails, the controller's cloud bridge has likely got stuck in an "unavailable" state that does **not** clear by itself. Turn the controller off at the mains, wait about 30 seconds, then turn it back on. See the power-cycle warning below. |
 | Cloud connection fails or disconnects | Vendor app or another integration owns the cloud session | Close the vendor app. Stop any BLE/cloud integration using the same controller. |
+| Manual setup says `Could not connect to the chlorinator` | Wrong serial, username or password, the chlorinator is offline, or the vendor app holds the cloud session | Re-check the three values, close the vendor app, and try again. |
 | Entities stay `unknown` | No first live payload yet, or cloud session churn | Wait briefly, then check Home Assistant logs for connect, busy, auth, or timeout errors. |
 
 ## Local and BLE Mode
 
 This Home Assistant integration is cloud-first.
 
-BLE is currently used for onboarding only: discovery, Pair Mode detection, username registration, and generated password retrieval. The integration does not use BLE for normal polling or control after setup.
+BLE is currently used for onboarding only (and only on firmware `2.3` and earlier, which this fork does not support): discovery, Pair Mode detection, username registration, and generated password retrieval. The integration does not use BLE for normal polling or control after setup.
 
 The Python package contains lower-level local/LAN DTLS client code that can derive a local session key from the four-character access code. That code is not exposed as a normal Home Assistant mode, is not presented as a supported LAN runtime here, and should be treated as experimental library plumbing.
 
@@ -458,7 +492,7 @@ The Python package contains lower-level local/LAN DTLS client code that can deri
 > [!WARNING]
 > **Do not run the vendor app and Home Assistant at the same time unless you expect disconnects.**
 >
-> The cloud service appears to allow very limited simultaneous access. If the vendor app is open, this integration may be disconnected or may be unable to reconnect.
+> The cloud service appears to allow very limited simultaneous access. If the vendor app is open, this integration may be disconnected or may be unable to reconnect. Turning the **Stay Connected** switch off (on-demand mode) holds the session only while Home Assistant is working, which leaves the app free the rest of the time.
 
 > [!WARNING]
 > **Do not run a BLE integration and this cloud integration against the same chlorinator at the same time.**
@@ -481,13 +515,15 @@ No promises and no timeline. These are the main known gaps:
 
 - Entity relevance smarts. Hide acid entities when the controller has no dosing hardware (`dosing_capable`), disable manual pump/mode controls while AI mode is active, and hide unconnected equipment (unenabled valves/GPOs) from the timer card.
 - Discover real equipment on pairing. Generate named entities for the valves/GPOs/relays that are actually connected (using the controller's custom names) and support assigning them to rooms/areas.
-- FlexSettings (`0x006B`). The controller sends salt/mineral mode, a mineral-replace reminder date, and — on this firmware — an acid pump flow rate and daily acid dose limit (as float fields). Decoding the newer float layout is pending deeper firmware analysis; the real flow rate would replace the assumed mL/min used by the acid reservoir estimate.
+- FlexSettings (`0x006B`). The controller sends salt/mineral mode, a mineral-replace reminder date, and — on this firmware — an acid pump flow rate and daily acid dose limit (as float fields). Decoding the newer float layout is pending deeper firmware analysis.
 - Event/fault log (`0x025B`) as a "recent alerts" sensor.
 - Heater cooldown countdown sensor (`0x0450`), solar config/control (`0x04B1`), and other unextracted characteristics (equipment config v2, device profile, firmware update entity).
 - Pump speed and system mode write reliability. There is a known revert issue being investigated.
 - Local-mode / direct-controller bypass. Currently the integration is cloud-only via AstralPool's relay. A direct-WiFi or LAN-discovery path would survive cloud outages but is not implemented.
 - Optional logical child devices for pump, lights, valves, and other accessory groups, using Home Assistant `via_device` for better area targeting and dashboards.
-- Broader firmware and hardware matrix testing. This has only been tested on one controller so far.
+- Confirm on-demand connection against a real chlorinator, including whether frequent client-initiated disconnects affect the cloud relay.
+- Home Assistant integration tests. The current tests stub Home Assistant, so they do not cover config flows, entity registration or services.
+- Broader hardware matrix testing. This has only been tested on one controller so far.
 - HACS default repository inclusion. For now it must be added as a custom repository.
 
 ## Troubleshooting and Bug Reports
@@ -495,13 +531,16 @@ No promises and no timeline. These are the main known gaps:
 Open an issue at:
 
 ```text
-https://github.com/robmarkoski/pychlorinator-cloud/issues
+https://github.com/ps-jay/halo-chlor-cloud/issues
 ```
+
+If a problem also exists upstream, it can be reported to the [upstream project](https://github.com/robmarkoski/pychlorinator-cloud/issues) as well.
 
 Include:
 
 - Home Assistant Core version.
 - Integration version.
+- Whether **Stay Connected** was on (persistent) or off (on-demand).
 - Controller firmware if you can see it.
 - Which install path you used: HACS custom repository, manual copy, or development checkout.
 - Whether the vendor app, a BLE integration, or another cloud client was connected at the same time.
@@ -528,15 +567,28 @@ Good issues and pull requests include:
 
 Please keep safety-critical or dosing-related changes conservative.
 
+### Running the tests
+
+The unit tests need only Python `3.14` or newer, `pytest` and `websockets`. Home Assistant itself is not installed: `tests/conftest.py` stubs the few Home Assistant names the code imports, so the tests cover the coordinator, acid tracker and parsers rather than real Home Assistant behaviour.
+
+```bash
+python -m pip install -r requirements-test.txt
+python -m pytest
+```
+
+The Validate workflow runs the same tests, a compile check, `hassfest` and the HACS validator on every pull request.
+
 ## Acknowledgements
 
 This project builds on the open-source Halo BLE ecosystem, especially the parser concepts and terminology established by earlier `pychlorinator` and Home Assistant BLE integration work. That prior work made the cloud packet mapping much easier to validate.
+
+This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.com/robmarkoski/pychlorinator-cloud). Thanks to Rob Markoski for the original integration, to [@davidbell81](https://github.com/davidbell81) for the firmware 2.7 analysis and the manual-credential approach, and to trevvv123 for the acid dosing units fix.
 
 It also depends on Home Assistant and HACS for the integration and distribution model.
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [MIT License](LICENSE). The licence keeps the original copyright of Rob M, the author of the upstream project this repository is forked from, alongside the copyright of this fork's maintainer.
 
 ## Final Warning
 
@@ -547,7 +599,7 @@ This project is licensed under the [MIT License](LICENSE).
 >
 > **This fork requires Halo Chlor firmware `2.7` or newer.** Older firmware is not supported. Controller variants, regions, and accessory combinations are untested.
 >
-> **Strong recommendation: do NOT use this. Use a BLE-based integration instead.** The cloud path is contended, brittle, depends on internet access, and depends on Astral's servers.
+> **If your firmware allows it, a BLE-based integration is the better choice.** The cloud path is contended, brittle, depends on internet access, and depends on Astral's servers. Firmware `2.7` and newer blocks third-party BLE pairing, so the cloud is the only route there.
 >
 > **DO NOT run this integration and a BLE integration against the same chlorinator at the same time. Pick one.** Running both can cause cloud disconnects, BLE pairing failures, and unpredictable controller state.
 >

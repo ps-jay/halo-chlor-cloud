@@ -325,13 +325,14 @@ def _parse_measurements(data: bytes) -> dict[str, Any]:
       [2:6]   u32 LE  cell_running_hours          (lifetime cell on-time)
       [6:10]  u32 LE  low_salt_cell_running_hours (lifetime cell on-time in low salt)
       [10]    u8      previous_days_cell_load_percent
-      [11:13] u16 LE  acid_dosing_seconds_today   (DosingPumpSecs; app shows "N ml today")
+      [11:13] u16 LE  acid_dosing_ml_today        (vendor name DosingPumpSecs; mL on fw 2.7+)
       [13:15] u16 LE  filter_pump_minutes_today   (FilterPumpMins today)
       [15]    u8      stats_flag_byte             (flag/padding past the 15-byte struct)
 
-    ``acid_dosing_seconds_today`` is a TODAY counter that resets at the
-    controller's day rollover (see MaintenanceState 0x006A day-rollover flag);
-    convert to millilitres with the acid pump size (mL/min) from 0x0064/0x0069.
+    ``acid_dosing_ml_today`` is a TODAY counter that resets at the controller's
+    day rollover (see MaintenanceState 0x006A day-rollover flag). On firmware
+    2.7+ it is already in millilitres and matches the panel's "Dosing Pump: N ml
+    today"; the vendor field name (DosingPumpSecs) is historical.
     This command carries no live water temperature or cell current (0x0009 /
     0x0068 respectively).
     """
@@ -344,7 +345,7 @@ def _parse_measurements(data: bytes) -> dict[str, Any]:
         "cell_running_hours": struct.unpack_from("<I", data, 2)[0],
         "low_salt_cell_running_hours": struct.unpack_from("<I", data, 6)[0],
         "previous_days_cell_load_percent": data[10],
-        "acid_dosing_seconds_today": struct.unpack_from("<H", data, 11)[0],
+        "acid_dosing_ml_today": struct.unpack_from("<H", data, 11)[0],
         "filter_pump_minutes_today": struct.unpack_from("<H", data, 13)[0],
         "stats_flag_byte": data[15] if len(data) > 15 else None,
     }

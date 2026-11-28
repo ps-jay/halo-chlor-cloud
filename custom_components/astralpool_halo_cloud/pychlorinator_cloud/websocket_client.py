@@ -146,10 +146,9 @@ class ChlorinatorLiveData:
     cell_running_hours: Optional[int] = None
     low_salt_cell_running_hours: Optional[int] = None
     previous_days_cell_load_percent: Optional[int] = None
-    # Acid dosing pump run-time TODAY (seconds); resets at controller day
-    # rollover. Convert to mL via acid_pump_size (mL/min). Basis for the
-    # HA-side acid reservoir tracking.
-    acid_dosing_seconds_today: Optional[int] = None
+    # Acid dosed TODAY in millilitres (firmware 2.7+); resets at controller day
+    # rollover. Basis for the HA-side acid reservoir tracking.
+    acid_dosing_ml_today: Optional[int] = None
     filter_pump_minutes_today: Optional[int] = None
     stats_flag_byte: Optional[int] = None
     power_board_runtime_hours: Optional[int] = None
@@ -1151,6 +1150,14 @@ class HaloWebSocketClient:
                 LOGGER.debug("Staged equipment setup refresh failed: %s", err)
 
         LOGGER.debug("Extra-quiet staged post-connect refresh complete")
+
+        # Always finish a full post-connect refresh with the 0x0259 counters so
+        # the daily acid-dosing reading is fresh for every session. The settled
+        # optional tier otherwise skips it, which matters when sessions are short.
+        await self.request_data(
+            MEASUREMENTS_CMD_ID,
+            source="acid_dosing",
+        )
 
     async def query_availability(self) -> dict[str, Any]:
         """Check chlorinator availability without connecting."""
@@ -2417,6 +2424,7 @@ class HaloWebSocketClient:
                 data_bytes = base64.b64decode(data_b64)
                 self._first_payload_seen = True
                 self._trace_connect_event("rx", "dataexchange", data_bytes.hex())
+
                 parsed = parse_data_payload(data_bytes)
                 self._update_data(parsed, data_bytes)
                 if self.on_data:
@@ -2789,8 +2797,8 @@ class HaloWebSocketClient:
             self.data.previous_days_cell_load_percent = parsed.get(
                 "previous_days_cell_load_percent"
             )
-            self.data.acid_dosing_seconds_today = parsed.get(
-                "acid_dosing_seconds_today"
+            self.data.acid_dosing_ml_today = parsed.get(
+                "acid_dosing_ml_today"
             )
             self.data.filter_pump_minutes_today = parsed.get(
                 "filter_pump_minutes_today"

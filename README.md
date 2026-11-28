@@ -7,7 +7,7 @@
 >
 > This integration may break at any time. There is no stability promise, no warranty, and no vendor support path.
 >
-> It has been tested on **one firmware version only: `pbver 2.3`**. That value is reported by the controller in `buildinfo.pbver` during cloud connection. Other firmware versions, controller variants, regions, and accessory combinations are untested.
+> **This fork requires Halo Chlor firmware `2.7` or newer.** The controller reports its version in `buildinfo.pbver` during cloud connection, and the Firmware Version sensor shows it. Older firmware is not supported. Controller variants, regions, and accessory combinations are untested. See [Firmware Compatibility](#firmware-compatibility).
 >
 > **Strong recommendation: do NOT use this. Use a BLE-based integration instead.** The cloud path is contended, brittle, depends on internet access, and depends on Astral's servers. The vendor backend appears to allow very limited simultaneous sessions.
 >
@@ -39,7 +39,7 @@ The integration exposes around 165 Home Assistant entities (88 sensors, 49 binar
 | Area | Status | Notes |
 | --- | --- | --- |
 | Cloud connection and live updates | Working on one controller | Uses the vendor WebSocket signalling path. The client mimics the vendor's post-connect "vomit" handshake (`0x006B` + `0x0005`) and uses an escalating post-disconnect cooldown; a multi-day soak on one controller held mostly 15–30 minute sessions with automatic recovery from the relay's periodic kicks. Cloud contention is still the main reliability risk. |
-| Acid reservoir tracking | Implemented | HA-side estimate of remaining acid, driven by the controller's daily dosing (there is no tank-level sensor in the protocol). Set your bottle size, press **Log Acid Refill** when you replace it, and the integration tracks remaining volume, % left, used-today, average daily use, and days remaining. The seconds-to-millilitres conversion is provisional until validated against a real dose. |
+| Acid reservoir tracking | Implemented | HA-side estimate of remaining acid, driven by the controller's daily dosing (there is no tank-level sensor in the protocol). Set your bottle size, press **Log Acid Refill** when you replace it, and the integration tracks remaining volume, % left, used-today, average daily use, and days remaining. The controller's daily dosing counter is read directly in millilitres (firmware 2.7+), matching the panel's "Dosing Pump: N ml today". |
 | BLE onboarding | Implemented, needs broader testing | Used to register a username and retrieve the generated cloud password. |
 | Read-only telemetry | Best covered area | Core state, chemistry, pump, heater, timer readback, lights, and diagnostics are parsed. |
 | System mode write | Implemented, experimental | `Auto -> On -> Auto` has been live tested. Treat `Off` carefully. Known revert/reliability issues are still being investigated. |
@@ -152,7 +152,7 @@ These are intended for advanced troubleshooting (see the pre-release note above 
 
 ### Acid Reservoir
 
-The controller reports acid pump run-time per day (`0x0259`) but has no tank-level sensor, so remaining acid is estimated HA-side. Set your bottle size and log a refill; the integration decrements the estimate as the controller doses and resets across the controller's daily rollover.
+The controller reports the acid dosed today (`0x0259`, in millilitres on firmware 2.7+) but has no tank-level sensor, so remaining acid is estimated HA-side. Set your bottle size and log a refill; the integration decrements the estimate as the controller doses and resets across the controller's daily rollover.
 
 | Purpose | Entity keys |
 | --- | --- |
@@ -161,7 +161,7 @@ The controller reports acid pump run-time per day (`0x0259`) but has no tank-lev
 | Usage | `acid_used_today` (mL), `acid_avg_daily` (mL/day) |
 
 > [!NOTE]
-> The raw field is dosing-pump seconds; the millilitre figures are derived using the acid pump dose rate (mL/min) and remain provisional until confirmed against a real acid dose. When acid usage is very low, `acid_days_remaining` can read as an unrealistically large number.
+> The raw `0x0259` counter is already in millilitres on firmware 2.7 and newer (raw `756` shows as `Dosing Pump: 756 ml today` on the panel), so no pump rate or conversion is involved. The counter resets at the controller's daily rollover, and usage between refreshes that straddles the rollover is not seen, so it can undercount slightly in on-demand mode. When acid usage is very low, `acid_days_remaining` can read as an unrealistically large number.
 
 ## Services
 
@@ -274,25 +274,23 @@ entities:
 
 ## Firmware Compatibility
 
-**Read this before installing.** Whether this integration can onboard your controller depends on its firmware.
-
-BLE onboarding (the normal setup path) works on **older Halo firmware, up to and including `2.3`**. On these versions the controller computes the pairing key locally and the integration can complete pairing on its own.
+**Read this before installing.** **The minimum supported firmware is Halo Chlor `2.7`.** This fork reads the controller's daily acid dosing counter as millilitres, which is how firmware 2.7 and newer report it, and has no handling for older firmware. Check the version in the Firmware Version sensor, or in `buildinfo.pbver` from the cloud connect response.
 
 On **firmware `2.7` and newer, BLE onboarding cannot complete.** This is not a bug in this integration and it cannot be fixed here. On newer firmware AstralPool moved the pairing-key computation to their cloud and gated it behind mobile app attestation (Google Play Integrity / Apple App Attest). The controller will only accept a pairing key issued by AstralPool's server, and the server only issues one to a genuine, unmodified copy of the official app running on a non-rooted device. A third-party client has no way to produce a valid attestation token, so pairing times out after the session-key read with no error.
 
 The reverse-engineering behind this is documented, with source-level evidence, by the community in [issue #1](https://github.com/robmarkoski/pychlorinator-cloud/issues/1). Credit to [@davidbell81](https://github.com/davidbell81) for the analysis.
 
-| Firmware | BLE onboarding | Notes |
-| --- | --- | --- |
-| `2.3` and earlier | Works | Local pairing-key computation. Normal setup flow applies. |
-| `2.4` to `2.6` | Uncertain | The attestation gate is keyed off the controller's protocol revision, not a fixed firmware number. Some controllers in this range may pair; others may not. Report your result on the tracker. |
-| `2.7` and newer | Blocked | Server-side attestation wall. BLE onboarding will time out. |
+| Firmware | Supported by this fork | BLE onboarding | Notes |
+| --- | --- | --- | --- |
+| `2.3` and earlier | No | Works | Local pairing-key computation. Normal BLE setup works, but this fork does not support the firmware. |
+| `2.4` to `2.6` | No | Uncertain | The attestation gate is keyed off the controller's protocol revision, not a fixed firmware number. Some controllers in this range may pair; others may not. Report your result on the tracker. |
+| `2.7` and newer | **Yes (minimum)** | Blocked | Server-side attestation wall. BLE onboarding will time out; use manual credential entry. |
 
 ### If you are on blocked firmware
 
 Once the integration has your cloud credentials it does not need BLE again, so the wall is only an *onboarding* problem. If you can obtain your controller's cloud credentials (serial number, generated username, and generated device password) from the official app, choose **Manual credential entry (advanced)** on the first screen of the config flow and skip BLE entirely.
 
-Downgrading controller firmware to `2.3` or earlier, where supported, is the only route that restores normal BLE onboarding.
+Downgrading controller firmware to `2.3` or earlier would restore normal BLE onboarding, but this fork does not support that firmware.
 
 If your controller was already paired to this integration on older firmware and later took a firmware update, your stored credentials keep working. You only hit the wall when trying to onboard a controller fresh on new firmware.
 
@@ -377,9 +375,8 @@ Caveats:
 
 - Home Assistant Core `2026.7.1` or newer (the version `hacs.json` declares). Home Assistant 2026.7 itself requires Python 3.14.2 or newer.
 - HACS installed.
-- A BLE adapter available to Home Assistant for onboarding.
-- A Halo controller already registered and working in the official AstralPool app.
-- Physical access to the controller so you can put it into Pair Mode.
+- A Halo controller running **firmware `2.7` or newer**, already registered and working in the official AstralPool app.
+- Its cloud credentials (serial number, username and password), entered with **Manual credential entry**. A BLE adapter and Pair Mode are only needed for BLE onboarding, which cannot complete on firmware 2.7 and newer.
 - Willingness to stop the vendor app and any other BLE/cloud integrations while setting this up.
 
 ### Credential Model
@@ -548,7 +545,7 @@ This project is licensed under the [MIT License](LICENSE).
 >
 > This integration may break at any time. There is no stability promise, no warranty, and no vendor support path.
 >
-> It has been tested on **one firmware version only: `pbver 2.3`**. Other firmware versions, controller variants, regions, and accessory combinations are untested.
+> **This fork requires Halo Chlor firmware `2.7` or newer.** Older firmware is not supported. Controller variants, regions, and accessory combinations are untested.
 >
 > **Strong recommendation: do NOT use this. Use a BLE-based integration instead.** The cloud path is contended, brittle, depends on internet access, and depends on Astral's servers.
 >

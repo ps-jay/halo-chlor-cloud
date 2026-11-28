@@ -1328,9 +1328,7 @@ ACID_SENSOR_SPECS: tuple[
             icon="mdi:beaker-outline",
             state_class=SensorStateClass.TOTAL,
         ),
-        lambda c: c.acid.used_today_ml(
-            c.data.acid_dosing_seconds_today, c.data.acid_pump_size_ml_per_min
-        ),
+        lambda c: c.acid.used_today_ml(c.data.acid_dosing_ml_today),
     ),
     (
         SensorEntityDescription(

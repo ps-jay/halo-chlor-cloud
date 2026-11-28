@@ -13,8 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Manual credential entry is offered on the first config-flow screen, for firmware 2.7+ where BLE onboarding is blocked, with README steps for extracting the credentials from the official Android app. Based on davidbell81's work in #2.
 - Manifest `categories` set to `water.pools_spas`, which clears the HACS validation warning and lists the integration under Pools and spas.
 
+### Fixed
+
+- Acid dosing is read in millilitres. On firmware 2.7 the `0x0259` counter already is millilitres (raw `756` is the panel's "Dosing Pump: 756 ml today"), but it was converted as if it were pump seconds, overstating or understating acid used and remaining. Based on trevvv123's work in robmarkoski/pychlorinator-cloud#5.
+
 ### Changed
 
+- **Minimum firmware is now Halo Chlor 2.7.** Support for older firmware is removed: the firmware-version gate and the pump-seconds conversion for acid dosing are gone, and the acid pump dose rate is no longer an input. `acid_dosing_seconds_today` is renamed `acid_dosing_ml_today` (no entity keys change), and the stored `last_seconds_today` value still loads.
 - Minimum Home Assistant raised from 2024.6.0 to 2026.7.1, and CI now runs on Python 3.14.2 (Home Assistant 2026.7 requires it). The old minimum was already inaccurate: the frontend card registration needs `async_register_static_paths` (Home Assistant 2024.7), and the options flow needs `OptionsFlow.config_entry`, which does not exist in 2024.6.0. Every Home Assistant import was checked against the 2026.7.0 and 2026.11.0 sources and no code changes were needed.
 - Entity commands and services now go through `coordinator.async_session()`, which is a connected-check in persistent mode and opens a session in on-demand mode.
 

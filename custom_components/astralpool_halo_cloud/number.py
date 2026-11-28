@@ -170,7 +170,7 @@ class HaloCloudSetpointNumber(HaloCloudEntity, NumberEntity):
         data = self.coordinator.data
         return (
             super().available
-            and self.coordinator.client.data.connected
+            and self.coordinator.controls_available
             and data is not None
             and self.entity_description.is_supported_fn(data)
         )
@@ -188,9 +188,8 @@ class HaloCloudSetpointNumber(HaloCloudEntity, NumberEntity):
 
     async def async_set_native_value(self, value: float) -> None:
         """Write a new setpoint value."""
-        client = self.coordinator.client
         data = self.coordinator.data
-        if data is None or not client.data.connected:
+        if data is None:
             raise HomeAssistantError("Chlorinator cloud is not connected")
         if not self.entity_description.is_supported_fn(data):
             raise HomeAssistantError(
@@ -198,7 +197,8 @@ class HaloCloudSetpointNumber(HaloCloudEntity, NumberEntity):
             )
 
         try:
-            await self.entity_description.set_value_fn(client, value)
+            async with self.coordinator.async_session() as client:
+                await self.entity_description.set_value_fn(client, value)
         except (RuntimeError, SetpointValidationError, ValueError) as err:
             raise HomeAssistantError(str(err)) from err
 

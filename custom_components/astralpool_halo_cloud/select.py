@@ -199,7 +199,7 @@ class HaloModeSelect(HaloCloudEntity, SelectEntity):
         data = self.coordinator.data
         return (
             super().available
-            and self.coordinator.client.data.connected
+            and self.coordinator.controls_available
             and data is not None
             and data.mode in self._attr_options
         )
@@ -223,17 +223,15 @@ class HaloModeSelect(HaloCloudEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Set the selected system mode."""
-        client = self.coordinator.client
-        if not client.data.connected:
-            raise HomeAssistantError("Chlorinator cloud is not connected")
-        if option == "Off":
-            await client.set_mode_off()
-        elif option == "Auto":
-            await client.set_mode_auto()
-        elif option == "On":
-            await client.set_mode_manual()
-        else:
+        if option not in self._attr_options:
             raise ValueError(f"Invalid option: {option}")
+        async with self.coordinator.async_session() as client:
+            if option == "Off":
+                await client.set_mode_off()
+            elif option == "Auto":
+                await client.set_mode_auto()
+            else:
+                await client.set_mode_manual()
 
 
 class HaloPumpSpeedSelect(HaloCloudEntity, SelectEntity):
@@ -247,7 +245,7 @@ class HaloPumpSpeedSelect(HaloCloudEntity, SelectEntity):
         data = self.coordinator.data
         return (
             super().available
-            and self.coordinator.client.data.connected
+            and self.coordinator.controls_available
             and data is not None
             and data.pump_speed in self._attr_options
         )
@@ -268,18 +266,15 @@ class HaloPumpSpeedSelect(HaloCloudEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Set the selected manual pump speed."""
-        client = self.coordinator.client
-        if not client.data.connected:
-            raise HomeAssistantError("Chlorinator cloud is not connected")
-
-        if option == "Low":
-            await client.set_pump_speed_low()
-        elif option == "Medium":
-            await client.set_pump_speed_medium()
-        elif option == "High":
-            await client.set_pump_speed_high()
-        else:
+        if option not in self._attr_options:
             raise ValueError(f"Invalid option: {option}")
+        async with self.coordinator.async_session() as client:
+            if option == "Low":
+                await client.set_pump_speed_low()
+            elif option == "Medium":
+                await client.set_pump_speed_medium()
+            else:
+                await client.set_pump_speed_high()
 
 
 class HaloActionSelect(HaloCloudEntity, SelectEntity):
@@ -298,7 +293,7 @@ class HaloActionSelect(HaloCloudEntity, SelectEntity):
                 or self.entity_description.is_supported_fn(data)
             )
         )
-        return super().available and self.coordinator.client.data.connected and supported
+        return super().available and self.coordinator.controls_available and supported
 
     def __init__(self, coordinator: HaloCloudCoordinator, description: HaloSelectEntityDescription) -> None:
         super().__init__(coordinator, description)
@@ -320,14 +315,12 @@ class HaloActionSelect(HaloCloudEntity, SelectEntity):
         return None
 
     async def async_select_option(self, option: str) -> None:
-        client = self.coordinator.client
-        if not client.data.connected:
-            raise HomeAssistantError("Chlorinator cloud is not connected")
         if option not in self._attr_options:
             raise ValueError(f"Invalid option: {option}")
         if self.entity_description.command_fn is None:
             raise HomeAssistantError("This control is not configured")
-        await self.entity_description.command_fn(client, option)
+        async with self.coordinator.async_session() as client:
+            await self.entity_description.command_fn(client, option)
 
 
 class HaloAcidDosingSelect(HaloCloudEntity, SelectEntity):
@@ -340,7 +333,7 @@ class HaloAcidDosingSelect(HaloCloudEntity, SelectEntity):
         data = self.coordinator.data
         return (
             super().available
-            and self.coordinator.client.data.connected
+            and self.coordinator.controls_available
             and data is not None
             and data.acid_dosing_state is not None
         )
@@ -370,18 +363,18 @@ class HaloAcidDosingSelect(HaloCloudEntity, SelectEntity):
         return None
 
     async def async_select_option(self, option: str) -> None:
-        client = self.coordinator.client
-        if not client.data.connected:
-            raise HomeAssistantError("Chlorinator cloud is not connected")
-        if option == "Resume now":
-            await client.enable_acid_dosing()
-        elif option == "Off indefinitely":
-            await client.disable_acid_dosing(0)
-        else:
+        minutes: int | None = None
+        if option not in ("Resume now", "Off indefinitely"):
             minutes = ACID_DOSING_MINUTES.get(option)
             if minutes is None:
                 raise ValueError(f"Invalid option: {option}")
-            await client.disable_acid_dosing(minutes)
+        async with self.coordinator.async_session() as client:
+            if option == "Resume now":
+                await client.enable_acid_dosing()
+            elif option == "Off indefinitely":
+                await client.disable_acid_dosing(0)
+            else:
+                await client.disable_acid_dosing(minutes)
 
 
 _PAUSE_MINUTES = {
@@ -478,7 +471,7 @@ class HaloMaintenancePeriodSelect(HaloCloudEntity, SelectEntity):
         data = self.coordinator.data
         return (
             super().available
-            and self.coordinator.client.data.connected
+            and self.coordinator.controls_available
             and data is not None
         )
 
@@ -489,11 +482,9 @@ class HaloMaintenancePeriodSelect(HaloCloudEntity, SelectEntity):
 
     async def async_select_option(self, option: str) -> None:
         """Trigger the maintenance program for the selected period."""
-        client = self.coordinator.client
-        if not client.data.connected:
-            raise HomeAssistantError("Chlorinator cloud is not connected")
         minutes = MAINTENANCE_PERIOD_MINUTES.get(option)
         if minutes is None:
             raise ValueError(f"Invalid option: {option}")
-        action_fn = getattr(client, self._action_fn_name)
-        await action_fn(minutes)
+        async with self.coordinator.async_session() as client:
+            action_fn = getattr(client, self._action_fn_name)
+            await action_fn(minutes)

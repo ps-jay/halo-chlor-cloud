@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - On-demand connection mode (Configure → Connection mode). The integration connects to the cloud only to send a command or run a scheduled refresh, then releases the chlorinator after a configurable idle time, so the vendor app is no longer locked out. New options: idle disconnect time and refresh interval; the pause length is now editable too. A new **Stay Connected** switch flips between persistent and on-demand at runtime without reloading; the choice is remembered across restarts. Persistent mode remains the default and is unchanged.
 - Manual credential entry is offered on the first config-flow screen, for firmware 2.7+ where BLE onboarding is blocked, with README steps for extracting the credentials from the official Android app. Based on davidbell81's work in #2.
+- Manifest `categories` set to `water.pools_spas`, which clears the HACS validation warning and lists the integration under Pools and spas.
 
 ### Changed
 

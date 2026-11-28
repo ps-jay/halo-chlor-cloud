@@ -12,6 +12,9 @@
       "connectable": true
     }
   ],
+  "categories": [
+    "water.pools_spas"
+  ],
   "codeowners": [
     "@robmarkoski"
   ],

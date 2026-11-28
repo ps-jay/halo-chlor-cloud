@@ -25,66 +25,10 @@ except ModuleNotFoundError:  # pragma: no cover - Home Assistant provides this.
 from .const import CONF_AREA_ID, CONF_SERIAL_NUMBER, DOMAIN, PLATFORMS
 from .coordinator import HaloCloudCoordinator
 from .pychlorinator_cloud.exceptions import SignallingError
-from .pychlorinator_cloud.websocket_client import EQUIPMENT_NAMES
 
-SERVICE_WRITE_EQUIPMENT_TIMER = "write_equipment_timer"
-SERVICE_WRITE_LIGHTING_TIMER = "write_lighting_timer"
-SERVICE_WRITE_HEAT_DEMAND = "write_heat_demand"
 SERVICE_SET_LIGHT_COLOUR = "set_light_colour"
 SERVICE_SYNCHRONISE_LIGHT_COLOUR = "synchronise_light_colour"
 LOGGER = logging.getLogger(__name__)
-
-if vol is not None:
-    WRITE_EQUIPMENT_TIMER_SCHEMA = vol.Schema(
-        {
-            vol.Required("season"): vol.In(["Winter", "Summer"]),
-            vol.Required("slot_index"): vol.All(int, vol.Range(min=0, max=7)),
-            vol.Required("enabled"): bool,
-            vol.Required("start_hour"): vol.All(int, vol.Range(min=0, max=23)),
-            vol.Required("start_min"): vol.All(int, vol.Range(min=0, max=59)),
-            vol.Optional("start_mode", default="Normal"): vol.In(["Normal", "Dusk", "Dawn"]),
-            vol.Required("stop_hour"): vol.All(int, vol.Range(min=0, max=23)),
-            vol.Required("stop_min"): vol.All(int, vol.Range(min=0, max=59)),
-            vol.Optional("stop_mode", default="Normal"): vol.In(["Normal", "Dusk", "Dawn"]),
-            vol.Required("equipment"): [vol.In(EQUIPMENT_NAMES)],
-            vol.Optional("pump_speed", default="Medium"): vol.In(["Low", "Medium", "High", "AI"]),
-            vol.Optional("device_id"): vol.Any(str, [str]),
-        }
-    )
-    WRITE_LIGHTING_TIMER_SCHEMA = vol.Schema(
-        {
-            vol.Required("season"): vol.In(["Winter", "Summer"]),
-            vol.Required("slot_index"): vol.All(int, vol.Range(min=0, max=1)),
-            vol.Required("enabled"): bool,
-            vol.Required("start_hour"): vol.All(int, vol.Range(min=0, max=23)),
-            vol.Required("start_min"): vol.All(int, vol.Range(min=0, max=59)),
-            vol.Optional("start_mode", default="Normal"): vol.In(["Normal", "Dusk", "Dawn"]),
-            vol.Required("stop_hour"): vol.All(int, vol.Range(min=0, max=23)),
-            vol.Required("stop_min"): vol.All(int, vol.Range(min=0, max=59)),
-            vol.Optional("stop_mode", default="Normal"): vol.In(["Normal", "Dusk", "Dawn"]),
-            vol.Required("zones"): [vol.All(int, vol.Range(min=0, max=3))],
-            vol.Optional("device_id"): vol.Any(str, [str]),
-        }
-    )
-else:
-    WRITE_EQUIPMENT_TIMER_SCHEMA = None
-    WRITE_LIGHTING_TIMER_SCHEMA = None
-
-if vol is not None:
-    WRITE_HEAT_DEMAND_SCHEMA = vol.Schema(
-        {
-            vol.Optional("enabled"): bool,
-            vol.Optional("window_enabled"): bool,
-            vol.Optional("start_hour"): vol.All(int, vol.Range(min=0, max=23)),
-            vol.Optional("start_minute"): vol.All(int, vol.Range(min=0, max=59)),
-            vol.Optional("stop_hour"): vol.All(int, vol.Range(min=0, max=23)),
-            vol.Optional("stop_minute"): vol.All(int, vol.Range(min=0, max=59)),
-            vol.Optional("activated"): bool,
-            vol.Optional("device_id"): vol.Any(str, [str]),
-        }
-    )
-else:
-    WRITE_HEAT_DEMAND_SCHEMA = None
 
 if vol is not None:
     SET_LIGHT_COLOUR_SCHEMA = vol.Schema(
@@ -168,34 +112,6 @@ def _resolve_service_coordinator(hass: HomeAssistant, call: ServiceCall) -> Halo
     raise HomeAssistantError("Target an AstralPool Halo Cloud device")
 
 
-async def _async_handle_write_heat_demand(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Handle the write_heat_demand service."""
-    coordinator = _resolve_service_coordinator(hass, call)
-    kwargs: dict[str, Any] = {}
-    for key in (
-        "enabled",
-        "window_enabled",
-        "start_hour",
-        "start_minute",
-        "stop_hour",
-        "stop_minute",
-        "activated",
-    ):
-        if key in call.data:
-            value = call.data[key]
-            if key in ("start_hour", "start_minute", "stop_hour", "stop_minute"):
-                kwargs[key] = int(value)
-            else:
-                kwargs[key] = bool(value)
-    try:
-        async with coordinator.async_session() as client:
-            await client.write_heat_demand(**kwargs)
-    except ValueError as err:
-        raise HomeAssistantError(f"Invalid heat-demand configuration: {err}") from err
-    except (RuntimeError, OSError, SignallingError) as err:
-        raise HomeAssistantError(f"Could not write heat-demand settings: {err}") from err
-
-
 async def _async_handle_set_light_colour(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle the set_light_colour service."""
     coordinator = _resolve_service_coordinator(hass, call)
@@ -225,87 +141,10 @@ async def _async_handle_synchronise_light_colour(hass: HomeAssistant, call: Serv
         raise HomeAssistantError(f"Could not synchronise light colour: {err}") from err
 
 
-async def _async_handle_write_equipment_timer(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Handle the write_equipment_timer service."""
-    coordinator = _resolve_service_coordinator(hass, call)
-    try:
-        async with coordinator.async_session() as client:
-            await client.write_equipment_timer(
-                season=call.data["season"],
-                slot_index=int(call.data["slot_index"]),
-                enabled=bool(call.data["enabled"]),
-                start_hour=int(call.data["start_hour"]),
-                start_min=int(call.data["start_min"]),
-                start_mode=call.data.get("start_mode", "Normal"),
-                stop_hour=int(call.data["stop_hour"]),
-                stop_min=int(call.data["stop_min"]),
-                stop_mode=call.data.get("stop_mode", "Normal"),
-                equipment=list(call.data["equipment"]),
-                pump_speed=call.data.get("pump_speed", "Medium"),
-            )
-    except ValueError as err:
-        raise HomeAssistantError(f"Invalid equipment timer configuration: {err}") from err
-    except (RuntimeError, OSError, SignallingError) as err:
-        raise HomeAssistantError(f"Could not write equipment timer: {err}") from err
-
-
-async def _async_handle_write_lighting_timer(hass: HomeAssistant, call: ServiceCall) -> None:
-    """Handle the write_lighting_timer service."""
-    coordinator = _resolve_service_coordinator(hass, call)
-    try:
-        async with coordinator.async_session() as client:
-            await client.write_lighting_timer(
-                season=call.data["season"],
-                slot_index=int(call.data["slot_index"]),
-                enabled=bool(call.data["enabled"]),
-                start_hour=int(call.data["start_hour"]),
-                start_min=int(call.data["start_min"]),
-                start_mode=call.data.get("start_mode", "Normal"),
-                stop_hour=int(call.data["stop_hour"]),
-                stop_min=int(call.data["stop_min"]),
-                stop_mode=call.data.get("stop_mode", "Normal"),
-                zones=[int(z) for z in call.data["zones"]],
-            )
-    except ValueError as err:
-        raise HomeAssistantError(f"Invalid lighting timer configuration: {err}") from err
-    except (RuntimeError, OSError, SignallingError) as err:
-        raise HomeAssistantError(f"Could not write lighting timer: {err}") from err
-
-
 def _async_register_services(hass: HomeAssistant) -> None:
     """Register integration services once."""
-    if hass.services.has_service(DOMAIN, SERVICE_WRITE_EQUIPMENT_TIMER):
+    if hass.services.has_service(DOMAIN, SERVICE_SET_LIGHT_COLOUR):
         return
-
-    async def _handle_write_equipment_timer(call: ServiceCall) -> None:
-        await _async_handle_write_equipment_timer(hass, call)
-
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_WRITE_EQUIPMENT_TIMER,
-        _handle_write_equipment_timer,
-        schema=WRITE_EQUIPMENT_TIMER_SCHEMA,
-    )
-
-    async def _handle_write_lighting_timer(call: ServiceCall) -> None:
-        await _async_handle_write_lighting_timer(hass, call)
-
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_WRITE_LIGHTING_TIMER,
-        _handle_write_lighting_timer,
-        schema=WRITE_LIGHTING_TIMER_SCHEMA,
-    )
-
-    async def _handle_write_heat_demand(call: ServiceCall) -> None:
-        await _async_handle_write_heat_demand(hass, call)
-
-    hass.services.async_register(
-        DOMAIN,
-        SERVICE_WRITE_HEAT_DEMAND,
-        _handle_write_heat_demand,
-        schema=WRITE_HEAT_DEMAND_SCHEMA,
-    )
 
     async def _handle_set_light_colour(call: ServiceCall) -> None:
         await _async_handle_set_light_colour(hass, call)
@@ -338,6 +177,10 @@ OBSOLETE_ENTITY_KEY_SUFFIXES: tuple[str, ...] = (
     "_operating_days",  # 0x0259 correction -> cell_running_hours
     "_today_cell_runtime_minutes",  # 0x0259 correction -> filter_pump_minutes_today
     "_unknown_counter_a",  # 0x0259 correction (removed)
+    "_heat_demand_schedule",  # heat demand removed
+    "_heat_demand_enabled",
+    "_heat_demand_window_enabled",
+    "_heat_demand_activated",
     "_abort_maintenance_task",  # maintenance programs removed
     "_sanitise_until_tomorrow",
     "_filter_for_period",
@@ -358,6 +201,13 @@ OBSOLETE_ENTITY_KEY_SUFFIXES: tuple[str, ...] = (
 )
 
 
+# Removed entities whose key is still used by a different, current entity type,
+# so they must be matched by entity domain as well as by key.
+OBSOLETE_ENTITY_KEY_SUFFIXES_BY_DOMAIN: tuple[tuple[str, str], ...] = (
+    ("select", "_timer_season"),  # timer writes removed; the Timer Season sensor stays
+)
+
+
 def _async_purge_obsolete_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Drop entity-registry rows for entities this integration no longer creates.
 
@@ -369,7 +219,9 @@ def _async_purge_obsolete_entities(hass: HomeAssistant, entry: ConfigEntry) -> N
         if entity_entry.platform != DOMAIN:
             continue
         unique_id = entity_entry.unique_id or ""
-        if any(unique_id.endswith(suffix) for suffix in OBSOLETE_ENTITY_KEY_SUFFIXES):
+        if any(unique_id.endswith(suffix) for suffix in OBSOLETE_ENTITY_KEY_SUFFIXES) or any(
+            entity_entry.domain == domain and unique_id.endswith(suffix) for domain, suffix in OBSOLETE_ENTITY_KEY_SUFFIXES_BY_DOMAIN
+        ):
             LOGGER.info(
                 "Removing obsolete Halo Cloud entity %s (unique_id=%s)",
                 entity_entry.entity_id,

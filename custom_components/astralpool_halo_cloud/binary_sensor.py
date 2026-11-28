@@ -444,27 +444,6 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[HaloBinarySensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: match_info(data, "Backwashing"),
     ),
-    HaloBinarySensorEntityDescription(
-        key="heat_demand_enabled",
-        name="Heat Demand Enabled",
-        icon="mdi:radiator",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda data: data.heat_demand_enabled,
-    ),
-    HaloBinarySensorEntityDescription(
-        key="heat_demand_window_enabled",
-        name="Heat Demand Window Enabled",
-        icon="mdi:calendar-clock",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=lambda data: data.heat_demand_window_enabled,
-    ),
-    HaloBinarySensorEntityDescription(
-        key="heat_demand_activated",
-        name="Heat Demand Activated",
-        icon="mdi:radiator-disabled",
-        device_class=BinarySensorDeviceClass.RUNNING,
-        value_fn=lambda data: data.heat_demand_activated,
-    ),
 )
 
 

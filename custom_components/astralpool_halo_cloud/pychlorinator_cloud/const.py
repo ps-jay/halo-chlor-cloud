@@ -86,7 +86,6 @@ DEFAULT_BOOTSTRAP_READ_CMD_IDS: Final[tuple[int, ...]] = (
     0x0009,  # temperature
     0x0065,  # water volume
     0x044E,  # heater state
-    0x0451,  # heat-demand settings (heater schedule)
     0x0002,  # controller time
     0x0003,  # controller date
     0x0190,  # timer capabilities

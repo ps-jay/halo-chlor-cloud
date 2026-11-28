@@ -1,0 +1,69 @@
+---
+name: Version
+
+# Commits the next calendar version into manifest.json on every pull request, so
+# what gets merged already carries the version the Release workflow will tag.
+
+"on":
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: version-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    # A fork's branch cannot be pushed to, and its runs cannot read secrets.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      # First, and before the token is stored by checkout, so this third party
+      # action never has anything but the read-only workflow token.
+      - name: Work out the next version
+        id: next
+        uses: reecetech/version-increment@2026.8.4
+        with:
+          scheme: calver
+          use_api: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      # RENOVATE_TOKEN rather than GITHUB_TOKEN: a push made with the workflow
+      # token does not start other workflows, so Validate would never run on the
+      # version commit. A personal access token's push does.
+      - name: Check out the pull request branch
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ secrets.RENOVATE_TOKEN }}
+
+      # The action appends -pre.<sha> on pull requests, which the script drops.
+      - name: Write the version into manifest.json
+        id: manifest
+        run: python .github/scripts/set_manifest_version.py "$NEXT"
+        env:
+          NEXT: ${{ steps.next.outputs.version }}
+
+      # Pushing runs this workflow again, finds the version already set, and
+      # stops here, so there is no loop.
+      - name: Commit the version to the pull request branch
+        if: steps.manifest.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "$BOT_EMAIL"
+          git add custom_components/astralpool_halo_cloud/manifest.json
+          git commit --message "Set the version to ${VERSION}"
+          git push origin "HEAD:${BRANCH}"
+        env:
+          VERSION: ${{ steps.manifest.outputs.version }}
+          BRANCH: ${{ github.head_ref }}
+          # Renovate is told to ignore this author, see gitIgnoredAuthors.
+          BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com

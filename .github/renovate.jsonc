@@ -7,6 +7,10 @@
   // this to true if you add required checks to main.
   "platformAutomerge": false,
   "automergeStrategy": "rebase",
+  // The Version workflow pushes a version commit onto pull request branches as this
+  // author. Without ignoring it Renovate sees a branch someone else edited, and stops
+  // rebasing and updating that pull request.
+  "gitIgnoredAuthors": ["41898282+github-actions[bot]@users.noreply.github.com"],
   "packageRules": [
     {
       "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],

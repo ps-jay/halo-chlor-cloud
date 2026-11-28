@@ -12,8 +12,9 @@ import ssl
 import struct
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, ClassVar, Literal, Optional
+from typing import Any, ClassVar, Literal
 
 import websockets
 
@@ -24,13 +25,13 @@ from .const import (
     VOMIT_LEGACY_CMD_ID,
     VOMIT_SENTINEL_CMD_ID,
 )
+from .error_codes import ERROR_CODE_TABLE
 from .exceptions import (
     SignallingAuthenticationError,
     SignallingBusyError,
     SignallingError,
     SignallingUnavailableError,
 )
-from .error_codes import ERROR_CODE_TABLE
 from .light_colours import available_light_colours, resolve_light_colour
 from .payload_parsers import parse_data_payload
 from .setpoints import build_setpoint_command
@@ -82,27 +83,27 @@ class ChlorinatorLiveData:
     access_level: int = 0
     protocol_version: str = ""
     firmware_version: str = ""
-    last_update: Optional[datetime.datetime] = None
+    last_update: datetime.datetime | None = None
     # WiFi link health (from cloud signalling preflight)
     # Self-reported by chlorinator to Astral signalling endpoint.
     # Updated on every connect() preflight availability check.
-    wifi_rssi_dbm: Optional[int] = None
+    wifi_rssi_dbm: int | None = None
 
     # State (cmd 0x0068) — mapped from BLE StateCharacteristic3
-    mode: Optional[str] = None  # Off, ManualOn, Auto
-    pump_speed: Optional[str] = (
+    mode: str | None = None  # Off, ManualOn, Auto
+    pump_speed: str | None = (
         None  # Manual speed setting: Low, Medium, High (from 0x0324 sub 0x03)
     )
-    current_operating_speed: Optional[str] = (
+    current_operating_speed: str | None = (
         None  # Conservative runtime readback: Low, Medium, High, AI
     )
-    timer_pump_speed: Optional[str] = (
+    timer_pump_speed: str | None = (
         None  # Live timer/profile speed readback from 0x00CA
     )
-    timer_pump_speed_code: Optional[int] = None
-    priming_active: Optional[bool] = None
-    priming_countdown: Optional[int] = None
-    priming_phase_code: Optional[int] = None
+    timer_pump_speed_code: int | None = None
+    priming_active: bool | None = None
+    priming_countdown: int | None = None
+    priming_phase_code: int | None = None
     # Valve state (from 0x0068 byte[12] — bitmask)
     valve_0_active: bool = False
     valve_1_active: bool = False
@@ -116,168 +117,168 @@ class ChlorinatorLiveData:
     cooling_fan_on: bool = False
     dosing_pump_on: bool = False
     ai_mode_active: bool = False
-    ph_measurement: Optional[float] = None
-    ph_control_status: Optional[str] = None  # PHIsGreen, PHIsYellow, etc.
-    chlorine_control_status: Optional[str] = None  # ORPIsGreen, ChlorineIsLow, etc.
-    info_message: Optional[str] = None  # MainText enum
-    error_message: Optional[str] = None  # SubText4ErrorInfo
-    error_severity: Optional[str] = None
-    error_category: Optional[str] = None
-    error_reason: Optional[str] = None
-    error_action: Optional[str] = None
-    timer_info: Optional[str] = None  # SubText3
+    ph_measurement: float | None = None
+    ph_control_status: str | None = None  # PHIsGreen, PHIsYellow, etc.
+    chlorine_control_status: str | None = None  # ORPIsGreen, ChlorineIsLow, etc.
+    info_message: str | None = None  # MainText enum
+    error_message: str | None = None  # SubText4ErrorInfo
+    error_severity: str | None = None
+    error_category: str | None = None
+    error_reason: str | None = None
+    error_action: str | None = None
+    timer_info: str | None = None  # SubText3
     spa_selection: bool = False
-    spa_enabled: Optional[bool] = None
-    orp_mv: Optional[int] = None  # ORP in millivolts
-    water_temperature_c: Optional[float] = None  # precise from 0x0009
-    cell_current_ma: Optional[int] = None
-    cell_level: Optional[int] = None  # RealCelllevel (0-10)
+    spa_enabled: bool | None = None
+    orp_mv: int | None = None  # ORP in millivolts
+    water_temperature_c: float | None = None  # precise from 0x0009
+    cell_current_ma: int | None = None
+    cell_level: int | None = None  # RealCelllevel (0-10)
 
     # Temperature (cmd 0x0009)
-    water_temperature_precise: Optional[float] = None
+    water_temperature_precise: float | None = None
 
     # Statistics (cmd 0x0258 / 0x0259 / 0x025a)
-    highest_ph_measured: Optional[float] = None
-    lowest_ph_measured: Optional[float] = None
-    highest_orp_measured: Optional[int] = None
-    lowest_orp_measured: Optional[int] = None
+    highest_ph_measured: float | None = None
+    lowest_ph_measured: float | None = None
+    highest_orp_measured: int | None = None
+    lowest_orp_measured: int | None = None
     # CellStatistics (cmd 0x0259 — corrected field map 2026-07-06)
-    cell_reversal_count: Optional[int] = None
-    cell_running_hours: Optional[int] = None
-    low_salt_cell_running_hours: Optional[int] = None
-    previous_days_cell_load_percent: Optional[int] = None
+    cell_reversal_count: int | None = None
+    cell_running_hours: int | None = None
+    low_salt_cell_running_hours: int | None = None
+    previous_days_cell_load_percent: int | None = None
     # Acid dosed TODAY in millilitres (firmware 2.7+); resets at controller day
     # rollover. Basis for the HA-side acid reservoir tracking.
-    acid_dosing_ml_today: Optional[int] = None
-    filter_pump_minutes_today: Optional[int] = None
-    stats_flag_byte: Optional[int] = None
-    power_board_runtime_hours: Optional[int] = None
+    acid_dosing_ml_today: int | None = None
+    filter_pump_minutes_today: int | None = None
+    stats_flag_byte: int | None = None
+    power_board_runtime_hours: int | None = None
 
     # Capabilities (cmd 0x0069)
-    ph_control_type: Optional[str] = None
-    chlorine_control_type: Optional[str] = None
-    min_ph_setpoint: Optional[float] = None
-    max_ph_setpoint: Optional[float] = None
-    min_orp_setpoint: Optional[int] = None
-    max_orp_setpoint: Optional[int] = None
-    min_manual_chlorine_setpoint: Optional[int] = None
-    max_manual_chlorine_setpoint: Optional[int] = None
-    min_manual_acid_setpoint: Optional[int] = None
-    max_manual_acid_setpoint: Optional[int] = None
+    ph_control_type: str | None = None
+    chlorine_control_type: str | None = None
+    min_ph_setpoint: float | None = None
+    max_ph_setpoint: float | None = None
+    min_orp_setpoint: int | None = None
+    max_orp_setpoint: int | None = None
+    min_manual_chlorine_setpoint: int | None = None
+    max_manual_chlorine_setpoint: int | None = None
+    min_manual_acid_setpoint: int | None = None
+    max_manual_acid_setpoint: int | None = None
     # Acid dosing capability + pump dose rate (mL/min) from capabilities 0x0069.
-    dosing_capable: Optional[bool] = None
-    acid_pump_size_ml_per_min: Optional[int] = None
+    dosing_capable: bool | None = None
+    acid_pump_size_ml_per_min: int | None = None
 
     # Setpoints (cmd 0x0066 — SetPointCharacteristic)
-    ph_setpoint: Optional[float] = None
-    orp_setpoint: Optional[int] = None
-    pool_chlorine_setpoint: Optional[int] = None
-    acid_setpoint: Optional[int] = None
-    spa_chlorine_setpoint: Optional[int] = None
+    ph_setpoint: float | None = None
+    orp_setpoint: int | None = None
+    pool_chlorine_setpoint: int | None = None
+    acid_setpoint: int | None = None
+    spa_chlorine_setpoint: int | None = None
 
     # Temperature (cmd 0x0009 — TempCharacteristic)
-    board_temperature_c: Optional[float] = None
+    board_temperature_c: float | None = None
 
     # Water volume (cmd 0x0065 — WaterVolumeCharacteristic)
-    pool_volume_l: Optional[int] = None
-    pool_left_filter_l: Optional[int] = None
+    pool_volume_l: int | None = None
+    pool_left_filter_l: int | None = None
 
     # Salt / error raw value (from 0x0068 SubText4ErrorInfo)
-    salt_error_raw: Optional[int] = (
+    salt_error_raw: int | None = (
         None  # Raw error code (702=LowSalt, 701=HighSalt, etc.)
     )
 
     # Heater (cmd 0x044e — HeaterStateCharacteristic)
-    heater_mode: Optional[str] = None  # Off, On
-    heater_pump_mode: Optional[str] = None  # Off, Auto, On
-    heater_setpoint_c: Optional[int] = None
-    heat_pump_mode: Optional[str] = None  # Cooling, Heating, Auto
-    heater_water_temp_c: Optional[float] = None
+    heater_mode: str | None = None  # Off, On
+    heater_pump_mode: str | None = None  # Off, Auto, On
+    heater_setpoint_c: int | None = None
+    heat_pump_mode: str | None = None  # Cooling, Heating, Auto
+    heater_water_temp_c: float | None = None
     heater_on: bool = False
-    heater_error: Optional[int] = None
+    heater_error: int | None = None
     # Heater status message (HeaterMessageEnum) + diagnostic flags. Previously
     # parsed-but-dropped; now surfaced. heater_message is the vendor's primary
     # "why is the heater doing X" string (Cooldown, ValveInterlock, etc.).
-    heater_message: Optional[str] = None
-    heater_message_detail: Optional[str] = None
-    heater_flame: Optional[bool] = None
-    heater_pressure: Optional[bool] = None
-    heater_gas_valve: Optional[bool] = None
-    heater_lockout: Optional[bool] = None
-    heater_service_required: Optional[bool] = None
-    heater_cooling_available: Optional[bool] = None
+    heater_message: str | None = None
+    heater_message_detail: str | None = None
+    heater_flame: bool | None = None
+    heater_pressure: bool | None = None
+    heater_gas_valve: bool | None = None
+    heater_lockout: bool | None = None
+    heater_service_required: bool | None = None
+    heater_cooling_available: bool | None = None
 
     # Heat-Demand settings (cmd 0x0451 — HeaterDemandSettingsCharacteristic)
     # Single window + enable + activation flag; NOT a slot array.
-    heat_demand_enabled: Optional[bool] = None
-    heat_demand_window_enabled: Optional[bool] = None
-    heat_demand_window_start_hour: Optional[int] = None
-    heat_demand_window_start_minute: Optional[int] = None
-    heat_demand_window_stop_hour: Optional[int] = None
-    heat_demand_window_stop_minute: Optional[int] = None
-    heat_demand_activated: Optional[bool] = None
+    heat_demand_enabled: bool | None = None
+    heat_demand_window_enabled: bool | None = None
+    heat_demand_window_start_hour: int | None = None
+    heat_demand_window_start_minute: int | None = None
+    heat_demand_window_stop_hour: int | None = None
+    heat_demand_window_stop_minute: int | None = None
+    heat_demand_activated: bool | None = None
 
     # Controller clock (cmd 0x0002 / 0x0003)
-    controller_datetime: Optional[datetime.datetime] = None
-    controller_weekday: Optional[int] = None
+    controller_datetime: datetime.datetime | None = None
+    controller_weekday: int | None = None
 
     # App-writable controls not yet fully observable from readback
-    light_mode: Optional[str] = None  # Off, On, Auto
-    light_zone1_mode_raw: Optional[int] = None
-    light_zone2_mode_raw: Optional[int] = None
-    light_zone3_mode_raw: Optional[int] = None
-    light_zone4_mode_raw: Optional[int] = None
-    light_zone1_mode: Optional[str] = None
-    light_zone2_mode: Optional[str] = None
-    light_zone3_mode: Optional[str] = None
-    light_zone4_mode: Optional[str] = None
-    light_zone1_on: Optional[bool] = None
-    light_zone2_on: Optional[bool] = None
-    light_zone3_on: Optional[bool] = None
-    light_zone4_on: Optional[bool] = None
-    light_zone1_active_source: Optional[str] = None
-    light_zone2_active_source: Optional[str] = None
-    light_zone3_active_source: Optional[str] = None
-    light_zone4_active_source: Optional[str] = None
-    lighting_enabled: Optional[bool] = None
-    onboard_light_enabled: Optional[bool] = None
-    lighting_model: Optional[int] = None
-    lighting_model_label: Optional[str] = None
-    lighting_num_zones_in_use: Optional[int] = None
-    zone1_is_multicolour: Optional[bool] = None
-    zone2_is_multicolour: Optional[bool] = None
-    zone3_is_multicolour: Optional[bool] = None
-    zone4_is_multicolour: Optional[bool] = None
-    blade_mode: Optional[str] = None  # Off, Auto, On
-    jets_mode: Optional[str] = None  # Off, Auto, On
+    light_mode: str | None = None  # Off, On, Auto
+    light_zone1_mode_raw: int | None = None
+    light_zone2_mode_raw: int | None = None
+    light_zone3_mode_raw: int | None = None
+    light_zone4_mode_raw: int | None = None
+    light_zone1_mode: str | None = None
+    light_zone2_mode: str | None = None
+    light_zone3_mode: str | None = None
+    light_zone4_mode: str | None = None
+    light_zone1_on: bool | None = None
+    light_zone2_on: bool | None = None
+    light_zone3_on: bool | None = None
+    light_zone4_on: bool | None = None
+    light_zone1_active_source: str | None = None
+    light_zone2_active_source: str | None = None
+    light_zone3_active_source: str | None = None
+    light_zone4_active_source: str | None = None
+    lighting_enabled: bool | None = None
+    onboard_light_enabled: bool | None = None
+    lighting_model: int | None = None
+    lighting_model_label: str | None = None
+    lighting_num_zones_in_use: int | None = None
+    zone1_is_multicolour: bool | None = None
+    zone2_is_multicolour: bool | None = None
+    zone3_is_multicolour: bool | None = None
+    zone4_is_multicolour: bool | None = None
+    blade_mode: str | None = None  # Off, Auto, On
+    jets_mode: str | None = None  # Off, Auto, On
     # Solar (cmd 0x04B2 SolarStateCharacteristic; accessory-dependent)
-    solar_roof_temp_c: Optional[float] = None
-    solar_water_temp_c: Optional[float] = None
-    solar_temp_c: Optional[float] = None
-    solar_mode: Optional[str] = None  # Off, Auto, On
-    solar_message: Optional[str] = None
-    solar_pump_on: Optional[bool] = None
-    solar_flush_active: Optional[bool] = None
-    acid_dosing_state: Optional[str] = None  # ResumeNow, OffIndefinitely, OffForPeriod
-    acid_dosing_hold_minutes: Optional[int] = None
+    solar_roof_temp_c: float | None = None
+    solar_water_temp_c: float | None = None
+    solar_temp_c: float | None = None
+    solar_mode: str | None = None  # Off, Auto, On
+    solar_message: str | None = None
+    solar_pump_on: bool | None = None
+    solar_flush_active: bool | None = None
+    acid_dosing_state: str | None = None  # ResumeNow, OffIndefinitely, OffForPeriod
+    acid_dosing_hold_minutes: int | None = None
     # Acid dosing hold countdown (from 0x006a readback)
-    acid_dosing_hold_remaining_seconds: Optional[int] = None
-    filter_sanitise_remaining_seconds: Optional[int] = None
+    acid_dosing_hold_remaining_seconds: int | None = None
+    filter_sanitise_remaining_seconds: int | None = None
 
     # Timer diagnostics (read-only for now)
-    equipment_timer_slots: Optional[int] = None
-    lighting_timer_slots: Optional[int] = None
+    equipment_timer_slots: int | None = None
+    lighting_timer_slots: int | None = None
     timer_capability_flags: list[int] = field(default_factory=list)
-    timer_season: Optional[str] = None
-    timer_season_source: Optional[str] = None
-    timer_no_timer_model: Optional[int] = None
-    timer_master_is_present: Optional[int] = None
-    timer_dusk_time_hour: Optional[int] = None
-    timer_dusk_time_mins: Optional[int] = None
-    timer_dawn_time_hour: Optional[int] = None
-    timer_dawn_time_mins: Optional[int] = None
-    timer_profile_index: Optional[int] = None
-    timer_next_profile_index: Optional[int] = None
+    timer_season: str | None = None
+    timer_season_source: str | None = None
+    timer_no_timer_model: int | None = None
+    timer_master_is_present: int | None = None
+    timer_dusk_time_hour: int | None = None
+    timer_dusk_time_mins: int | None = None
+    timer_dawn_time_hour: int | None = None
+    timer_dawn_time_mins: int | None = None
+    timer_profile_index: int | None = None
+    timer_next_profile_index: int | None = None
     timer_configs_winter: dict[int, dict[str, Any]] = field(default_factory=dict)
     timer_configs_summer: dict[int, dict[str, Any]] = field(default_factory=dict)
     # Lighting timers (TimerType=1) are stored separately so they no longer
@@ -639,11 +640,11 @@ class HaloWebSocketClient:
         self.password = password
         self.url = url
         self.data = ChlorinatorLiveData()
-        self._ws: Optional[websockets.WebSocketClientProtocol] = None
-        self._receive_task: Optional[asyncio.Task] = None
-        self._keepalive_task: Optional[asyncio.Task] = None
+        self._ws: websockets.WebSocketClientProtocol | None = None
+        self._receive_task: asyncio.Task | None = None
+        self._keepalive_task: asyncio.Task | None = None
         self._watchdog_task: asyncio.Task | None = None
-        self._request_all_data_task: Optional[asyncio.Task] = None
+        self._request_all_data_task: asyncio.Task | None = None
         self._running = False
         self._connected_at: datetime.datetime | None = None
         self._last_message_received_at: float = 0.0
@@ -670,8 +671,8 @@ class HaloWebSocketClient:
         self._light_zone_name_buffer: dict[int, dict[Any, Any]] = {}
         self._gpo_custom_name_buffer: dict[int, dict[Any, Any]] = {}
         self._relay_custom_name_buffer: dict[int, dict[Any, Any]] = {}
-        self.on_data: Optional[Callable[[dict[str, Any]], None]] = None
-        self.on_disconnect: Optional[Callable[[], None]] = None
+        self.on_data: Callable[[dict[str, Any]], None] | None = None
+        self.on_disconnect: Callable[[], None] | None = None
 
     def _trace_connect_event(
         self, direction: str, label: str, detail: str = ""
@@ -820,7 +821,7 @@ class HaloWebSocketClient:
 
             try:
                 resp_raw = await asyncio.wait_for(self._ws.recv(), timeout=15)
-            except asyncio.TimeoutError as exc:
+            except TimeoutError as exc:
                 try:
                     availability = await self.preflight_availability()
                 except (
@@ -886,7 +887,7 @@ class HaloWebSocketClient:
             )
 
             self._running = True
-            self._connected_at = datetime.datetime.now(tz=datetime.timezone.utc)
+            self._connected_at = datetime.datetime.now(tz=datetime.UTC)
             self._first_payload_seen = False
             self._seen_state_this_session = False
             self._seen_manual_speed_this_session = False
@@ -1258,7 +1259,7 @@ class HaloWebSocketClient:
         selected_season = season or self.data.timer_season or "Winter"
         _validate_choice("season", selected_season, TIMER_SEASONS)
         if enforce_rate_limit:
-            now = datetime.datetime.now(tz=datetime.timezone.utc)
+            now = datetime.datetime.now(tz=datetime.UTC)
             last = self._last_timer_config_refresh
             if last is not None and (now - last).total_seconds() < 30:
                 remaining = 30 - (now - last).total_seconds()
@@ -1324,7 +1325,7 @@ class HaloWebSocketClient:
         Does NOT re-request mandatory-tier reads — those arrive via spontaneous
         push and re-requesting them only contends with the cloud session.
         """
-        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        now = datetime.datetime.now(tz=datetime.UTC)
         last = self._last_optional_refresh
         if last is not None and (now - last).total_seconds() < 30:
             remaining = 30 - (now - last).total_seconds()
@@ -1390,7 +1391,7 @@ class HaloWebSocketClient:
         await _sleep_briefly(2.0)
         refresh_ids = list(cmd_ids or ())
         seen: set[int] = set()
-        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        now = datetime.datetime.now(tz=datetime.UTC)
         for cmd_id in refresh_ids:
             if cmd_id in seen:
                 continue
@@ -1419,7 +1420,7 @@ class HaloWebSocketClient:
         """Request a bounded refresh for specific characteristics."""
         await _sleep_briefly(initial_delay_seconds)
         seen: set[int] = set()
-        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        now = datetime.datetime.now(tz=datetime.UTC)
         for cmd_id in cmd_ids:
             if cmd_id in seen:
                 continue
@@ -1829,7 +1830,7 @@ class HaloWebSocketClient:
             source="lighting_timer_verify",
         )
 
-    def _require_timer_setup_field(self, name: str, value: Optional[int]) -> int:
+    def _require_timer_setup_field(self, name: str, value: int | None) -> int:
         if value is None:
             raise RuntimeError(
                 f"Cannot write timer season because {name} is not known yet"
@@ -1991,7 +1992,7 @@ class HaloWebSocketClient:
         )
 
     def _require_known_setpoint_value(
-        self, name: str, value: Optional[int | float]
+        self, name: str, value: int | float | None
     ) -> int | float:
         if value is None:
             raise RuntimeError(
@@ -2003,11 +2004,11 @@ class HaloWebSocketClient:
     async def write_setpoints(
         self,
         *,
-        ph_setpoint: Optional[float] = None,
-        orp_setpoint: Optional[int] = None,
-        pool_chlorine_setpoint: Optional[int] = None,
-        acid_setpoint: Optional[int] = None,
-        spa_chlorine_setpoint: Optional[int] = None,
+        ph_setpoint: float | None = None,
+        orp_setpoint: int | None = None,
+        pool_chlorine_setpoint: int | None = None,
+        acid_setpoint: int | None = None,
+        spa_chlorine_setpoint: int | None = None,
     ) -> None:
         """Write cmd 0x0066 setpoints with bounds validation.
 
@@ -2081,13 +2082,13 @@ class HaloWebSocketClient:
     async def write_heat_demand(
         self,
         *,
-        enabled: Optional[bool] = None,
-        window_enabled: Optional[bool] = None,
-        start_hour: Optional[int] = None,
-        start_minute: Optional[int] = None,
-        stop_hour: Optional[int] = None,
-        stop_minute: Optional[int] = None,
-        activated: Optional[bool] = None,
+        enabled: bool | None = None,
+        window_enabled: bool | None = None,
+        start_hour: int | None = None,
+        start_minute: int | None = None,
+        stop_hour: int | None = None,
+        stop_minute: int | None = None,
+        activated: bool | None = None,
     ) -> None:
         """Write cmd 0x0451 HeaterDemandSettings (heater schedule).
 
@@ -2305,7 +2306,7 @@ class HaloWebSocketClient:
 
         if self._connected_at is not None:
             self.last_session_duration_seconds = (
-                datetime.datetime.now(tz=datetime.timezone.utc) - self._connected_at
+                datetime.datetime.now(tz=datetime.UTC) - self._connected_at
             ).total_seconds()
 
         self._running = False
@@ -2460,7 +2461,7 @@ class HaloWebSocketClient:
             while self._running and self._ws:
                 try:
                     raw = await asyncio.wait_for(self._ws.recv(), timeout=30)
-                except asyncio.TimeoutError:
+                except TimeoutError:
                     LOGGER.debug("No message in 30s, still connected")
                     continue
 
@@ -2478,7 +2479,7 @@ class HaloWebSocketClient:
             current_task = asyncio.current_task()
             if self._connected_at is not None:
                 self.last_session_duration_seconds = (
-                    datetime.datetime.now(tz=datetime.timezone.utc) - self._connected_at
+                    datetime.datetime.now(tz=datetime.UTC) - self._connected_at
                 ).total_seconds()
             self.data.connected = False
             self.data.logical_connection_established = False
@@ -2549,7 +2550,7 @@ class HaloWebSocketClient:
             # on a single bad frame from the relay.
             return
 
-        now = datetime.datetime.now(tz=datetime.timezone.utc)
+        now = datetime.datetime.now(tz=datetime.UTC)
         self.data.last_update = now
         if cmd_id:
             self.data.cmd_last_seen[cmd_id] = now

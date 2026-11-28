@@ -648,17 +648,17 @@ ERROR_MESSAGE_OPTIONS: Final[tuple[str, ...]] = (
 def error_info_attributes(data: object) -> dict[str, object]:
     """Return vendor decoded controller notice details."""
     return {
-        "severity": getattr(data, "error_severity"),
-        "category": getattr(data, "error_category"),
-        "reason": getattr(data, "error_reason"),
-        "recommended_action": getattr(data, "error_action"),
-        "raw_code": getattr(data, "salt_error_raw"),
+        "severity": data.error_severity,
+        "category": data.error_category,
+        "reason": data.error_reason,
+        "recommended_action": data.error_action,
+        "raw_code": data.salt_error_raw,
     }
 
 
 def controller_notice_active(data: object) -> bool | None:
     """Return whether any controller notice is present."""
-    raw_code = getattr(data, "salt_error_raw")
+    raw_code = data.salt_error_raw
     if raw_code is None:
         return None
     return raw_code != 0
@@ -666,4 +666,4 @@ def controller_notice_active(data: object) -> bool | None:
 
 def controller_fault_active(data: object) -> bool:
     """Return whether the current controller notice is a fault."""
-    return getattr(data, "error_severity") == "Fault"
+    return data.error_severity == "Fault"

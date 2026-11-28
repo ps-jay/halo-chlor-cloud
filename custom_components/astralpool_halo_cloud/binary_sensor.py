@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import datetime
 from collections.abc import Callable
 from dataclasses import dataclass
-import datetime
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -15,20 +15,17 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-
-from .pychlorinator_cloud.websocket_client import ChlorinatorLiveData
 from homeassistant.util import dt as dt_util
 
+from .const import CONF_TIME_DRIFT_THRESHOLD_MINUTES, DOMAIN
+from .coordinator import HaloCloudCoordinator
+from .entity import HaloCloudEntity
 from .pychlorinator_cloud.error_codes import (
     controller_fault_active,
     controller_notice_active,
     error_info_attributes,
 )
-
-from .const import CONF_TIME_DRIFT_THRESHOLD_MINUTES, DOMAIN
-from .coordinator import HaloCloudCoordinator
-from .entity import HaloCloudEntity
-
+from .pychlorinator_cloud.websocket_client import ChlorinatorLiveData
 
 SANITISING_INFO_MESSAGES = {
     "Sanitising",
@@ -103,7 +100,7 @@ def controller_clock_drift_gt_threshold(
     now = dt_util.now()
     if controller_dt.tzinfo is None:
         controller_dt = dt_util.as_local(
-            controller_dt.replace(tzinfo=datetime.timezone.utc)
+            controller_dt.replace(tzinfo=datetime.UTC)
         )
     delta = abs((dt_util.as_local(controller_dt) - now).total_seconds())
     return delta > (threshold_minutes * 60)

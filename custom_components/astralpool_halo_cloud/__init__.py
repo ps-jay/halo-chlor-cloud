@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 import logging
+from collections.abc import Iterable
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -12,18 +12,20 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import (
     device_registry as dr,
+)
+from homeassistant.helpers import (
     entity_registry as er,
 )
+
 try:
     import voluptuous as vol
 except ModuleNotFoundError:  # pragma: no cover - Home Assistant provides this.
     vol = None
 
-from .pychlorinator_cloud.exceptions import SignallingError
-from .pychlorinator_cloud.websocket_client import EQUIPMENT_NAMES
-
 from .const import CONF_AREA_ID, CONF_SERIAL_NUMBER, DOMAIN, PLATFORMS
 from .coordinator import HaloCloudCoordinator
+from .pychlorinator_cloud.exceptions import SignallingError
+from .pychlorinator_cloud.websocket_client import EQUIPMENT_NAMES
 
 SERVICE_WRITE_EQUIPMENT_TIMER = "write_equipment_timer"
 SERVICE_WRITE_LIGHTING_TIMER = "write_lighting_timer"

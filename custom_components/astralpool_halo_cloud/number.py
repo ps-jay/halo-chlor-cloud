@@ -13,6 +13,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import CONF_CONNECTION_PAUSE_MINUTES, CONF_TIME_DRIFT_THRESHOLD_MINUTES, DOMAIN
+from .coordinator import HaloCloudCoordinator
+from .entity import HaloCloudEntity
 from .pychlorinator_cloud.setpoints import (
     ORP_SETPOINT_MAX_MV,
     ORP_SETPOINT_MIN_MV,
@@ -22,10 +25,6 @@ from .pychlorinator_cloud.setpoints import (
     SetpointValidationError,
 )
 from .pychlorinator_cloud.websocket_client import ChlorinatorLiveData
-
-from .const import CONF_CONNECTION_PAUSE_MINUTES, CONF_TIME_DRIFT_THRESHOLD_MINUTES, DOMAIN
-from .coordinator import HaloCloudCoordinator
-from .entity import HaloCloudEntity
 
 
 @dataclass(frozen=True, kw_only=True)

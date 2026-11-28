@@ -14,7 +14,7 @@ pump-seconds conversion and no acid pump dose rate is needed.
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
@@ -38,10 +38,10 @@ class AcidReservoirTracker:
         )
         self.bottle_size_l: float = DEFAULT_BOTTLE_LITRES
         self.remaining_ml: float = DEFAULT_BOTTLE_LITRES * 1000.0
-        self.last_refill: Optional[Any] = None  # aware datetime
+        self.last_refill: Any | None = None  # aware datetime
 
         # Last raw 0x0259 daily counter (millilitres) seen, to compute deltas.
-        self._last_dosing_today: Optional[int] = None
+        self._last_dosing_today: int | None = None
 
         self._loaded = False
 
@@ -98,7 +98,7 @@ class AcidReservoirTracker:
             }
         )
 
-    async def async_ingest(self, dosing_today: Optional[int]) -> bool:
+    async def async_ingest(self, dosing_today: int | None) -> bool:
         """Ingest a fresh 0x0259 daily dosing reading (millilitres)."""
 
         if not self._loaded or dosing_today is None:
@@ -167,7 +167,7 @@ class AcidReservoirTracker:
         return round(self.remaining_ml / 1000.0, 2)
 
     @property
-    def percent(self) -> Optional[float]:
+    def percent(self) -> float | None:
         full = self.bottle_size_l * 1000.0
 
         if full <= 0:
@@ -179,13 +179,13 @@ class AcidReservoirTracker:
         )
 
     @staticmethod
-    def used_today_ml(dosing_today: Optional[int]) -> Optional[float]:
+    def used_today_ml(dosing_today: int | None) -> float | None:
         """Return today's acid use in millilitres (the raw counter)."""
         if dosing_today is None:
             return None
         return float(dosing_today)
 
-    def _days_since_refill(self) -> Optional[float]:
+    def _days_since_refill(self) -> float | None:
         if self.last_refill is None:
             return None
 
@@ -193,7 +193,7 @@ class AcidReservoirTracker:
             dt_util.utcnow() - self.last_refill
         ).total_seconds() / 86400.0
 
-    def avg_daily_ml(self) -> Optional[float]:
+    def avg_daily_ml(self) -> float | None:
         days = self._days_since_refill()
 
         if days is None or days < 0.5:
@@ -209,7 +209,7 @@ class AcidReservoirTracker:
 
         return consumed / days
 
-    def days_remaining(self) -> Optional[float]:
+    def days_remaining(self) -> float | None:
         avg = self.avg_daily_ml()
 
         if not avg or avg <= 0:

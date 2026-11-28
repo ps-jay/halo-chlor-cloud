@@ -351,6 +351,8 @@ OBSOLETE_ENTITY_KEY_SUFFIXES: tuple[str, ...] = (
     "_acid_avg_daily",
     "_acid_days_remaining",
     "_acid_last_refill",
+    "_heater_mode_select",  # heater writes removed
+    "_heater_setpoint_control",
 )
 
 

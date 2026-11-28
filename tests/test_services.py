@@ -204,6 +204,8 @@ OBSOLETE = (
     "_acid_avg_daily",
     "_acid_days_remaining",
     "_acid_last_refill",
+    "_heater_mode_select",
+    "_heater_setpoint_control",
 )
 
 

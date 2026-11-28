@@ -62,15 +62,6 @@ JETS_SELECT_DESCRIPTION = HaloSelectEntityDescription(
     command_fn=lambda client, option: client.set_jets_mode(option),
 )
 
-HEATER_SELECT_DESCRIPTION = HaloSelectEntityDescription(
-    key="heater_mode_select",
-    name="Heater Mode Control",
-    options=["Off", "On"],
-    value_fn=lambda data: data.heater_mode,
-    command_fn=lambda client, option: client.set_heater_off() if option == "Off" else client.set_heater_on(),
-    is_supported_fn=lambda data: data.heater_mode is not None,
-)
-
 TIMER_SEASON_SELECT_DESCRIPTION = HaloSelectEntityDescription(
     key="timer_season",
     name="Timer Season",
@@ -95,7 +86,6 @@ async def async_setup_entry(
             HaloActionSelect(coordinator, LIGHT_SELECT_DESCRIPTION),
             HaloActionSelect(coordinator, BLADE_SELECT_DESCRIPTION),
             HaloActionSelect(coordinator, JETS_SELECT_DESCRIPTION),
-            HaloActionSelect(coordinator, HEATER_SELECT_DESCRIPTION),
             HaloActionSelect(coordinator, TIMER_SEASON_SELECT_DESCRIPTION),
             HaloConnectionPauseSelect(coordinator),
         ]

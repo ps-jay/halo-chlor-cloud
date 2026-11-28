@@ -34,7 +34,6 @@ from .exceptions import (
 )
 from .light_colours import available_light_colours, resolve_light_colour
 from .payload_parsers import parse_data_payload
-from .setpoints import build_setpoint_command
 from .signalling import map_signalling_failure
 
 LOGGER = logging.getLogger(__name__)
@@ -1741,61 +1740,6 @@ class HaloWebSocketClient:
     async def dismiss_info_message(self, message_code: int = 0) -> None:
         data = struct.pack("<H", message_code) if message_code else b""
         await self.send_action(9, data)
-
-    def _require_known_setpoint_value[T: (int, float)](self, name: str, value: T | None) -> T:
-        if value is None:
-            raise RuntimeError(
-                f"Cannot build setpoint write because {name} is not known yet. "
-                "Wait for the initial setpoint snapshot or provide all required values explicitly."
-            )
-        return value
-
-    async def write_setpoints(
-        self,
-        *,
-        ph_setpoint: float | None = None,
-        orp_setpoint: int | None = None,
-        pool_chlorine_setpoint: int | None = None,
-        acid_setpoint: int | None = None,
-        spa_chlorine_setpoint: int | None = None,
-    ) -> None:
-        """Write cmd 0x0066 setpoints with bounds validation.
-
-        Notes:
-        - The app/research shows pH/ORP changes use a dedicated setpoint write path.
-        - Cloud write behaviour for this path is still being confirmed live, so keep
-          usage cautious.
-        - Because the packet carries all setpoint fields together, omitted values are
-          filled from the latest known live snapshot.
-        """
-        command = build_setpoint_command(
-            ph_setpoint=(
-                ph_setpoint if ph_setpoint is not None else self._require_known_setpoint_value("ph_setpoint", self.data.ph_setpoint)
-            ),
-            orp_setpoint=(
-                orp_setpoint if orp_setpoint is not None else self._require_known_setpoint_value("orp_setpoint", self.data.orp_setpoint)
-            ),
-            pool_chlorine_setpoint=(
-                pool_chlorine_setpoint
-                if pool_chlorine_setpoint is not None
-                else self._require_known_setpoint_value("pool_chlorine_setpoint", self.data.pool_chlorine_setpoint)
-            ),
-            acid_setpoint=(
-                acid_setpoint if acid_setpoint is not None else self._require_known_setpoint_value("acid_setpoint", self.data.acid_setpoint)
-            ),
-            spa_chlorine_setpoint=(
-                spa_chlorine_setpoint
-                if spa_chlorine_setpoint is not None
-                else self._require_known_setpoint_value("spa_chlorine_setpoint", self.data.spa_chlorine_setpoint)
-            ),
-        )
-        await self.send_command(command, source="setpoints")
-
-    async def set_ph_setpoint(self, value: float) -> None:
-        await self.write_setpoints(ph_setpoint=value)
-
-    async def set_orp_setpoint(self, value: int) -> None:
-        await self.write_setpoints(orp_setpoint=value)
 
     def _require_known_heat_demand_value[T](self, name: str, value: T | None) -> T:
         if value is None:

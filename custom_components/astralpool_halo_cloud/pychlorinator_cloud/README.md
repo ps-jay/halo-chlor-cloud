@@ -245,26 +245,6 @@ That means cloud writes likely break down into at least two categories:
 
 That distinction matters for any future stable control implementation.
 
-### Setpoint bounds
-
-The library now keeps explicit pH/ORP validation alongside the setpoint write helper
-in `pychlorinator_cloud/setpoints.py`.
-
-Current best-supported bounds:
-
-- pH setpoint: `7.2` to `7.6` in `0.1` steps
-- ORP setpoint: `650` to `800` mV
-
-Source quality note:
-
-- the available decompiled app artefacts in this repo clearly confirm the separate
-  `WriteSetPoint()` path and the `0x0066` setpoint packet shape
-- but this repo's current decompiled source bundle does **not** expose a directly
-  recoverable hard-coded min/max pair for pH/ORP
-- so the bounds above are the best-supported Halo manual / product-document values
-  currently available in the project research, and are enforced to stop obviously
-  out-of-family writes until tighter app-confirmed limits are recovered
-
 ## Home Assistant
 
 This repository also contains a custom Home Assistant component under:

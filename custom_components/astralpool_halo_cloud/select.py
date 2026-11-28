@@ -62,15 +62,6 @@ JETS_SELECT_DESCRIPTION = HaloSelectEntityDescription(
     command_fn=lambda client, option: client.set_jets_mode(option),
 )
 
-TIMER_SEASON_SELECT_DESCRIPTION = HaloSelectEntityDescription(
-    key="timer_season",
-    name="Timer Season",
-    options=["Winter", "Summer"],
-    value_fn=lambda data: data.timer_season,
-    command_fn=lambda client, option: client.write_timer_season(option),
-    is_supported_fn=lambda data: data.timer_season in {"Winter", "Summer"},
-)
-
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -86,7 +77,6 @@ async def async_setup_entry(
             HaloActionSelect(coordinator, LIGHT_SELECT_DESCRIPTION),
             HaloActionSelect(coordinator, BLADE_SELECT_DESCRIPTION),
             HaloActionSelect(coordinator, JETS_SELECT_DESCRIPTION),
-            HaloActionSelect(coordinator, TIMER_SEASON_SELECT_DESCRIPTION),
             HaloConnectionPauseSelect(coordinator),
         ]
     )

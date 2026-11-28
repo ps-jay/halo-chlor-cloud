@@ -162,15 +162,14 @@ def _timer_summary_value(data: ChlorinatorLiveData) -> str | None:
     return f"{active}/{total} active"
 
 
-# Maps the vendor-equipment chip key (used in the bundled Lovelace card and
-# the write_equipment_timer service) to (kind, slot_number). Used by the
+# Maps the vendor-equipment chip key (used in the bundled Lovelace schedule view and
+# the equipment timer slots) to (kind, slot_number). Used by the
 # timer-summary attributes to derive a presence + label per chip from the
 # live valve/gpo setup records the controller emits on 0x0514/0x0516.
 # PoolSpa intentionally excluded from the chip catalog — it's a Pool/Spa
 # mode select (handled by the dedicated mode select entity), not a per-timer
 # toggleable equipment. The protocol still encodes it in the equipment
-# bitmap, so existing slots with PoolSpa round-trip via equipment_enabled;
-# users just can't add it as a new chip from the timer card.
+# bitmap, so existing slots with PoolSpa round-trip via equipment_enabled.
 _TIMER_CHIP_KEYS: tuple[tuple[str, str, int | None], ...] = (
     ("FilterPump", "builtin", None),
     ("Heater", "builtin", None),
@@ -198,7 +197,7 @@ _BUILTIN_DEFAULT_LABELS: dict[str, str] = {
 
 
 def _equipment_catalog(data: ChlorinatorLiveData) -> list[dict[str, object]]:
-    """Return per-chip {key, label, present, kind} for the timer card.
+    """Return per-chip {key, label, present, kind} for the timer summary.
 
     Built-ins (FilterPump, Heater) are always present once any timer-
     related data has been observed. GPOs and Valves are present iff
@@ -335,8 +334,9 @@ def _slot_descriptors(
 def _timer_summary_attributes(data: ChlorinatorLiveData) -> dict[str, object]:
     """Return schedule details for the timer summary sensor.
 
-    Surfaces enough metadata for the bundled `halo-timer-card` to render
-    vendor-app-equivalent UX:
+    Surfaces metadata that the removed `halo-timer-card` used to render
+    vendor-app-equivalent UX. Nothing bundled reads most of it now, but it
+    stays on the sensor for any dashboard of your own:
     - `equipment_catalog`: per-chip {key, label, present, kind} so the card
       can hide unconnected valves/outlets and show custom names
     - `cmd_0x0193_last_seen`: ISO timestamp of last equipment-timer-config
@@ -396,51 +396,6 @@ def _timer_summary_attributes(data: ChlorinatorLiveData) -> dict[str, object]:
         "timer_config_last_seen": (timer_config_last_seen.isoformat() if timer_config_last_seen else None),
         "restored": restored,
         "restored_from_at": getattr(data, "timer_summary_restored_from", None),
-    }
-
-
-def _heat_demand_summary_value(data: ChlorinatorLiveData) -> str | None:
-    """Return a compact heat-demand schedule summary string.
-
-    Returns:
-      - "Off" when heat demand itself is disabled
-      - "Always On" when enabled but window is off (= 24h)
-      - "HH:MM-HH:MM" when window is enabled
-      - None until the first 0x0451 snapshot lands
-    """
-    if data.heat_demand_enabled is None:
-        return None
-    if not data.heat_demand_enabled:
-        return "Off"
-    if not data.heat_demand_window_enabled:
-        return "Always On"
-    if (
-        data.heat_demand_window_start_hour is None
-        or data.heat_demand_window_start_minute is None
-        or data.heat_demand_window_stop_hour is None
-        or data.heat_demand_window_stop_minute is None
-    ):
-        return "On"
-    return (
-        f"{data.heat_demand_window_start_hour:02d}:"
-        f"{data.heat_demand_window_start_minute:02d}-"
-        f"{data.heat_demand_window_stop_hour:02d}:"
-        f"{data.heat_demand_window_stop_minute:02d}"
-    )
-
-
-def _heat_demand_summary_attributes(data: ChlorinatorLiveData) -> dict[str, object]:
-    """Surface the raw heat-demand fields as attributes."""
-    if data.heat_demand_enabled is None:
-        return {}
-    return {
-        "enabled": data.heat_demand_enabled,
-        "window_enabled": data.heat_demand_window_enabled,
-        "window_start_hour": data.heat_demand_window_start_hour,
-        "window_start_minute": data.heat_demand_window_start_minute,
-        "window_stop_hour": data.heat_demand_window_stop_hour,
-        "window_stop_minute": data.heat_demand_window_stop_minute,
-        "activated": data.heat_demand_activated,
     }
 
 
@@ -1228,13 +1183,6 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         value_fn=_timer_summary_value,
         attributes_fn=_timer_summary_attributes,
         restore_on_startup=True,
-    ),
-    HaloSensorEntityDescription(
-        key="heat_demand_schedule",
-        name="Heat Demand Schedule",
-        icon="mdi:radiator",
-        value_fn=_heat_demand_summary_value,
-        attributes_fn=_heat_demand_summary_attributes,
     ),
     *(_equipment_name_description("gpo", slot) for slot in range(1, 5)),
     *(_equipment_name_description("valve", slot) for slot in range(1, 5)),

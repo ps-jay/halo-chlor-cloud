@@ -594,37 +594,6 @@ def _parse_heater_state(data: bytes) -> dict[str, Any]:
     }
 
 
-def _parse_heat_demand_settings(data: bytes) -> dict[str, Any]:
-    """Parse heater-demand settings characteristic (cmd 0x0451 / BLE 1105).
-
-    Decompiled from BusinessObjects.dll `HeaterDemandSettingsCharacteristic`
-    (StructLayout Pack=1, 7 bytes):
-      [0] HeatDemandEnabled            (0/1)
-      [1] EnableHeatDemandWindow       (0/1)
-      [2] HeatDemandWindowStopHour
-      [3] HeatDemandWindowStopMinute
-      [4] HeatDemandWindowStartHour
-      [5] HeatDemandWindowStartMinute
-      [6] HeatDemandActivated          (0/1)
-
-    Unlike equipment timers (0x0193, 8 slots per season), heater demand is a
-    single window + an enable + an activation flag. There is no season axis.
-    """
-    if len(data) < 7:
-        return {"type": "heat_demand_settings", "raw": data.hex(), "error": "too short"}
-
-    return {
-        "type": "heat_demand_settings",
-        "heat_demand_enabled": bool(data[0]),
-        "heat_demand_window_enabled": bool(data[1]),
-        "heat_demand_window_stop_hour": data[2],
-        "heat_demand_window_stop_minute": data[3],
-        "heat_demand_window_start_hour": data[4],
-        "heat_demand_window_start_minute": data[5],
-        "heat_demand_activated": bool(data[6]),
-    }
-
-
 def _parse_gpo_setup(data: bytes) -> dict[str, Any]:
     """Parse GPO setup/name enum readback (cmd 0x0514)."""
     if len(data) < 7:
@@ -968,8 +937,6 @@ def parse_data_payload(raw: bytes) -> dict[str, Any]:
         result.update(_parse_controller_date(data))
     elif cmd_id == 0x044E:
         result.update(_parse_heater_state(data))
-    elif cmd_id == 0x0451:
-        result.update(_parse_heat_demand_settings(data))
     elif cmd_id == 0x0514:
         result.update(_parse_gpo_setup(data))
     elif cmd_id == 0x0516:

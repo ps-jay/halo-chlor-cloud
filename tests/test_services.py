@@ -1,4 +1,4 @@
-"""The five services, called through Home Assistant's real service registry."""
+"""The two light colour services, called through Home Assistant's real service registry."""
 
 from __future__ import annotations
 
@@ -9,18 +9,9 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-SERVICES = ("write_equipment_timer", "write_lighting_timer", "write_heat_demand", "set_light_colour", "synchronise_light_colour")
+from custom_components.astralpool_halo_cloud import _async_purge_obsolete_entities
 
-EQUIPMENT_TIMER = {
-    "season": "Winter",
-    "slot_index": 2,
-    "enabled": True,
-    "start_hour": 6,
-    "start_min": 30,
-    "stop_hour": 8,
-    "stop_min": 0,
-    "equipment": ["FilterPump", "Heater"],
-}
+SERVICES = ("set_light_colour", "synchronise_light_colour")
 
 
 def _client(hass, entry):
@@ -35,46 +26,9 @@ def _recorded(client, name):
     return [(args, kwargs) for recorded, args, kwargs in client.sent if recorded == name]
 
 
-async def test_all_five_services_are_registered(hass, setup_integration):
+async def test_all_services_are_registered(hass, setup_integration):
     await setup_integration(ON_DEMAND)
     assert all(hass.services.has_service(DOMAIN, service) for service in SERVICES)
-
-
-async def test_write_equipment_timer_passes_the_values_and_fills_the_defaults(hass, setup_integration):
-    entry = await setup_integration(ON_DEMAND)
-    await _call(hass, "write_equipment_timer", EQUIPMENT_TIMER)
-
-    [(args, kwargs)] = _recorded(_client(hass, entry), "write_equipment_timer")
-    assert kwargs == {
-        "season": "Winter",
-        "slot_index": 2,
-        "enabled": True,
-        "start_hour": 6,
-        "start_min": 30,
-        "start_mode": "Normal",
-        "stop_hour": 8,
-        "stop_min": 0,
-        "stop_mode": "Normal",
-        "equipment": ["FilterPump", "Heater"],
-        "pump_speed": "Medium",
-    }
-
-
-async def test_write_lighting_timer_passes_the_zones(hass, setup_integration):
-    entry = await setup_integration(ON_DEMAND)
-    data = {key: value for key, value in EQUIPMENT_TIMER.items() if key not in ("equipment", "slot_index")}
-    await _call(hass, "write_lighting_timer", {**data, "slot_index": 1, "zones": [0, 3]})
-
-    [(args, kwargs)] = _recorded(_client(hass, entry), "write_lighting_timer")
-    assert kwargs["slot_index"] == 1 and kwargs["zones"] == [0, 3]
-
-
-async def test_write_heat_demand_only_sends_what_was_given(hass, setup_integration):
-    entry = await setup_integration(ON_DEMAND)
-    await _call(hass, "write_heat_demand", {"enabled": True, "start_hour": 9})
-
-    [(args, kwargs)] = _recorded(_client(hass, entry), "write_heat_demand")
-    assert kwargs == {"enabled": True, "start_hour": 9}
 
 
 async def test_set_and_synchronise_light_colour(hass, setup_integration):
@@ -109,10 +63,6 @@ async def test_a_service_fails_in_persistent_mode_when_not_connected(hass, setup
 @pytest.mark.parametrize(
     ("service", "data"),
     [
-        ("write_equipment_timer", {**EQUIPMENT_TIMER, "slot_index": 8}),
-        ("write_equipment_timer", {**EQUIPMENT_TIMER, "season": "Autumn"}),
-        ("write_equipment_timer", {**EQUIPMENT_TIMER, "equipment": ["Toaster"]}),
-        ("write_equipment_timer", {**EQUIPMENT_TIMER, "start_hour": 24}),
         ("set_light_colour", {"colour": "Blue", "zone": 4}),
         ("synchronise_light_colour", {"zone": -1}),
     ],
@@ -191,6 +141,10 @@ OBSOLETE = (
     "_operating_days",
     "_today_cell_runtime_minutes",
     "_unknown_counter_a",
+    "_heat_demand_schedule",
+    "_heat_demand_enabled",
+    "_heat_demand_window_enabled",
+    "_heat_demand_activated",
     "_abort_maintenance_task",
     "_sanitise_until_tomorrow",
     "_filter_for_period",
@@ -224,3 +178,16 @@ async def test_obsolete_entities_are_removed_on_setup_and_current_ones_kept(hass
     assert registry.async_get(unrelated.entity_id) is not None, "only this integration's entities are touched"
     assert registry.async_get("sensor.halo_1234567_ph") is not None, "current entities stay"
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_removed_timer_season_select_goes_but_the_sensor_with_the_same_key_stays(hass, make_entry):
+    """Call the clean-up directly: after a full setup the sensor would be re-created and hide a wrong purge."""
+    entry = make_entry(ON_DEMAND)
+    registry = er.async_get(hass)
+    select = registry.async_get_or_create("select", DOMAIN, f"{SERIAL}_timer_season", config_entry=entry)
+    sensor = registry.async_get_or_create("sensor", DOMAIN, f"{SERIAL}_timer_season", config_entry=entry)
+
+    _async_purge_obsolete_entities(hass, entry)
+
+    assert registry.async_get(select.entity_id) is None, "the select was removed with the timer writes"
+    assert registry.async_get(sensor.entity_id) is not None, "the Timer Season sensor shares the key and must stay"

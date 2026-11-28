@@ -190,8 +190,6 @@ class AcidReservoirTracker:
         if not self._loaded or dosing_today is None:
             return False
 
-        raw_is_ml = self._raw_value_is_ml(firmware_version)
-
         prev = self._last_dosing_today
 
         if prev is None:

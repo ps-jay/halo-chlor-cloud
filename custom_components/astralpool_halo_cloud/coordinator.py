@@ -181,7 +181,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         pump = self.client.data.acid_pump_size_ml_per_min
 
         self._acid_last_secs = dosing_today
-    
+
         self.hass.async_create_task(
             self.acid.async_ingest(
                 dosing_today,

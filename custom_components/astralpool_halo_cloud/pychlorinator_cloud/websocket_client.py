@@ -140,7 +140,7 @@ class ChlorinatorLiveData:
     low_salt_cell_running_hours: int | None = None
     previous_days_cell_load_percent: int | None = None
     # Acid dosed TODAY in millilitres (firmware 2.7+); resets at controller day
-    # rollover. Basis for the HA-side acid reservoir tracking.
+    # rollover. Parsed from 0x0259; no entity exposes it.
     acid_dosing_ml_today: int | None = None
     filter_pump_minutes_today: int | None = None
     stats_flag_byte: int | None = None

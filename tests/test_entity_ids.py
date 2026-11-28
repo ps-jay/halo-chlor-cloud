@@ -26,7 +26,6 @@ EXPECTED = {
     "pause_cloud_connection": "button.halo_1234567_pause_cloud_connection",
     "stay_connected_switch": "switch.halo_1234567_stay_connected",
     "connection_pause_minutes": "number.halo_1234567_cloud_pause_duration",
-    "acid_log_refill": "button.halo_1234567_log_acid_refill",
     "dismiss_info_message": "button.halo_1234567_hide_error",
 }
 

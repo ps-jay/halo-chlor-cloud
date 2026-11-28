@@ -196,6 +196,14 @@ OBSOLETE = (
     "_filter_for_period",
     "_sanitise_for_period",
     "_acid_dosing_select",
+    "_acid_bottle_size",
+    "_acid_log_refill",
+    "_acid_remaining",
+    "_acid_remaining_percent",
+    "_acid_used_today",
+    "_acid_avg_daily",
+    "_acid_days_remaining",
+    "_acid_last_refill",
 )
 
 

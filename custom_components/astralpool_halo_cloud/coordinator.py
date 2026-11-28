@@ -17,7 +17,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CALLBACK_TYPE, CoreState, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (
@@ -42,7 +41,6 @@ from .pychlorinator_cloud.exceptions import (
     SignallingUnavailableError,
 )
 from .pychlorinator_cloud.websocket_client import (
-    MEASUREMENTS_CMD_ID,
     ChlorinatorLiveData,
     HaloWebSocketClient,
 )
@@ -151,13 +149,6 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         self._applied_mode = self.connection_mode
         self._applied_poll = self.poll_interval_minutes
         self._apply_update_interval()
-        # Lazy import keeps the coordinator module importable without HA storage
-        # stubs (the shape-check tests import this module without HA installed).
-        from .acid import AcidReservoirTracker
-
-        self.acid = AcidReservoirTracker(hass, entry.entry_id)
-        self._acid_last_ml: int | None = None
-        self._acid_poll_unsub: CALLBACK_TYPE | None = None
         self.client.on_data = self._handle_client_data
         self.client.on_disconnect = self._handle_client_disconnect
         self.data = self.client.data
@@ -180,22 +171,6 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         )
         self._entry.async_start_reauth(self.hass)
 
-    async def async_load_persistent_state(self) -> None:
-        """Load HA-side persistent state (acid reservoir). Called during setup."""
-        await self.acid.async_load()
-
-    @callback
-    def _maybe_ingest_acid(self) -> None:
-        """Feed a fresh acid-dosing reading into the reservoir tracker."""
-        dosing_today = self.client.data.acid_dosing_ml_today
-
-        if dosing_today is None or dosing_today == self._acid_last_ml:
-            return
-
-        self._acid_last_ml = dosing_today
-
-        self.hass.async_create_task(self.acid.async_ingest(dosing_today))
-
     @callback
     def _cancel_pending_publish(self) -> None:
         """Cancel any scheduled publish callback."""
@@ -216,7 +191,6 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
     @callback
     def _handle_client_data(self, _: dict[str, Any]) -> None:
         """Coalesce packet bursts before publishing into Home Assistant."""
-        self._maybe_ingest_acid()
         if self._pending_publish is not None:
             return
         self._pending_publish = self.hass.loop.call_later(0.2, self._async_flush_client_data)
@@ -607,7 +581,6 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             _LOGGER.info("Switching to persistent connection mode")
             self._cancel_idle_timer()
             self._next_connect_at = None
-            self._ensure_acid_poll()
             await self._ensure_connection_task()
         self.async_set_updated_data(self.client.data)
 
@@ -727,30 +700,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             # interval and commands open sessions as needed.
             self.hass.async_create_task(self._async_poll())
             return
-        self._ensure_acid_poll()
         await self._ensure_connection_task()
-
-    @callback
-    def _ensure_acid_poll(self) -> None:
-        """Periodically re-read 0x0259 so acid-dosing-today stays fresh.
-
-        The startup/quiet-reconnect refresh reads 0x0259 at most once per session
-        (and skips it once state settles), so the acid reservoir source would
-        otherwise be sampled ~once a day and under-count everything dosed before
-        midnight. A single read every 10 min while connected is negligible next
-        to the 4s keepalive+0x0002 cadence and keeps the estimate accurate.
-        """
-        if self._acid_poll_unsub is not None:
-            return
-        self._acid_poll_unsub = async_track_time_interval(self.hass, self._async_poll_acid, datetime.timedelta(minutes=10))
-
-    async def _async_poll_acid(self, _now: datetime.datetime) -> None:
-        if not self.client.data.connected:
-            return
-        try:
-            await self.client.request_data(MEASUREMENTS_CMD_ID, source="acid_poll")
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("Acid-poll 0x0259 read failed", exc_info=True)
 
     async def _ensure_connection_task(self) -> None:
         """Start the background connection manager if needed."""
@@ -928,9 +878,6 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         """Disconnect the WebSocket client and stop reconnect attempts."""
         _LOGGER.info("Shutting down Halo cloud coordinator")
         self._connection_state = ConnectionState.SHUTTING_DOWN
-        if self._acid_poll_unsub is not None:
-            self._acid_poll_unsub()
-            self._acid_poll_unsub = None
         self._shutdown_event.set()
         self._wake_event.set()
 

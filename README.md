@@ -29,7 +29,7 @@
 
 AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes 157 Home Assistant entities (86 sensors, 49 binary sensors, 8 selects, 6 numbers, 7 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
+The integration exposes 149 Home Assistant entities (80 sensors, 49 binary sensors, 8 selects, 5 numbers, 6 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
 
 > [!NOTE]
 > In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.
@@ -48,7 +48,6 @@ This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.co
 | Area | Status | Notes |
 | --- | --- | --- |
 | Cloud connection and live updates | Working on one controller | Uses the vendor WebSocket signalling path. The client mimics the vendor's post-connect "vomit" handshake (`0x006B` + `0x0005`) and uses an escalating post-disconnect cooldown; a multi-day soak on one controller held mostly 15–30 minute sessions with automatic recovery from the relay's periodic kicks. Cloud contention is still the main reliability risk. |
-| Acid reservoir tracking | Implemented | HA-side estimate of remaining acid, driven by the controller's daily dosing (there is no tank-level sensor in the protocol). Set your bottle size, press **Log Acid Refill** when you replace it, and the integration tracks remaining volume, % left, used-today, average daily use, and days remaining. The controller's daily dosing counter is read directly in millilitres (firmware 2.7+), matching the panel's "Dosing Pump: N ml today". |
 | BLE onboarding | Removed | Firmware `2.7`+ blocks third-party BLE pairing, so the code that attempted it was removed. Entries created by earlier BLE pairing keep working, as they only ever needed the cloud credentials. See [Firmware Compatibility](#firmware-compatibility). |
 | Credential entry | Implemented | The only setup path: serial number, username and password, checked by logging in to the cloud before the entry is created, and re-requested through a re-authentication prompt if the cloud later rejects them. |
 | On-demand connection and Stay Connected switch | Implemented, not verified on hardware | Connects only to send a command or refresh state, then releases the chlorinator. Whether frequent client-initiated disconnects affect the cloud relay is not established. See [On-demand connection](#on-demand-connection). |
@@ -159,19 +158,6 @@ These are intended for advanced troubleshooting (see the pre-release note above 
 | Purpose | Entity keys |
 | --- | --- |
 | Force optional refresh | `button.halo_<SERIAL>_refresh_optional_values` (30-second rate limit) |
-
-### Acid Reservoir
-
-The controller reports the acid dosed today (`0x0259`, in millilitres on firmware 2.7+) but has no tank-level sensor, so remaining acid is estimated HA-side. Set your bottle size and log a refill; the integration decrements the estimate as the controller doses and resets across the controller's daily rollover.
-
-| Purpose | Entity keys |
-| --- | --- |
-| Configure + refill | `number.halo_<SERIAL>_acid_bottle_size` (litres), `button.halo_<SERIAL>_log_acid_refill` (reset estimate to full + stamp the time) |
-| Reservoir estimate | `acid_remaining` (L), `acid_remaining_percent`, `acid_days_remaining`, `acid_last_refill` |
-| Usage | `acid_used_today` (mL), `acid_avg_daily` (mL/day) |
-
-> [!NOTE]
-> The raw `0x0259` counter is already in millilitres on firmware 2.7 and newer (raw `756` shows as `Dosing Pump: 756 ml today` on the panel), so no pump rate or conversion is involved. The counter resets at the controller's daily rollover, and usage between refreshes that straddles the rollover is not seen, so it can undercount slightly in on-demand mode. When acid usage is very low, `acid_days_remaining` can read as an unrealistically large number.
 
 ## Services
 
@@ -375,7 +361,6 @@ Caveats:
 
 - This mode is new and has not been verified against a real chlorinator. The coordinator documents that the relay penalises reconnect churn after *server-initiated* disconnects; whether frequent *client-initiated* disconnects have the same effect is not established. If you see `chlorinator_unavailable` after enabling it, raise the idle time or the refresh interval.
 - Each command pays for a connection handshake, typically a few seconds on top of the first-data wait.
-- The acid reservoir estimate relies on periodic reads while connected. It will track dosing less closely at a long refresh interval.
 - Binary sensors and diagnostics that report the connection state will show it as disconnected most of the time.
 
 ## Installation

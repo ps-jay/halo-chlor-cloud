@@ -127,33 +127,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up AstralPool Halo Cloud buttons."""
     coordinator: HaloCloudCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(
-        [
-            *(HaloCloudButton(coordinator, description) for description in BUTTON_DESCRIPTIONS),
-            HaloCloudAcidRefillButton(coordinator),
-        ]
-    )
-
-
-class HaloCloudAcidRefillButton(HaloCloudEntity, ButtonEntity):
-    """Log a fresh acid bottle: reset the reservoir estimate to full."""
-
-    _attr_icon = "mdi:bottle-tonic-plus"
-
-    def __init__(self, coordinator: HaloCloudCoordinator) -> None:
-        super().__init__(
-            coordinator,
-            ButtonEntityDescription(key="acid_log_refill", name="Log Acid Refill"),
-        )
-
-    @property
-    def available(self) -> bool:
-        # HA-side action; usable even while the cloud is disconnected.
-        return True
-
-    async def async_press(self) -> None:
-        await self.coordinator.acid.async_log_refill()
-        self.coordinator.async_update_listeners()
+    async_add_entities(HaloCloudButton(coordinator, description) for description in BUTTON_DESCRIPTIONS)
 
 
 class HaloCloudButton(HaloCloudEntity, ButtonEntity):

@@ -343,6 +343,14 @@ OBSOLETE_ENTITY_KEY_SUFFIXES: tuple[str, ...] = (
     "_filter_for_period",
     "_sanitise_for_period",
     "_acid_dosing_select",  # acid dosing hold control removed
+    "_acid_bottle_size",  # acid reservoir tracking removed
+    "_acid_log_refill",
+    "_acid_remaining",
+    "_acid_remaining_percent",
+    "_acid_used_today",
+    "_acid_avg_daily",
+    "_acid_days_remaining",
+    "_acid_last_refill",
 )
 
 
@@ -376,7 +384,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await coordinator.async_options_updated()
 
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
-    await coordinator.async_load_persistent_state()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     _async_purge_obsolete_entities(hass, entry)
     _async_register_services(hass)

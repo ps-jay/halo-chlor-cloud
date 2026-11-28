@@ -375,7 +375,7 @@ Caveats:
 
 ### Prerequisites
 
-- Home Assistant Core compatible with the HACS metadata. `hacs.json` currently declares `2024.6.0`.
+- Home Assistant Core `2026.7.1` or newer (the version `hacs.json` declares). Home Assistant 2026.7 itself requires Python 3.14.2 or newer.
 - HACS installed.
 - A BLE adapter available to Home Assistant for onboarding.
 - A Halo controller already registered and working in the official AstralPool app.

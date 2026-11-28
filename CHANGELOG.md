@@ -11,9 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - On-demand connection mode (Configure → Connection mode). The integration connects to the cloud only to send a command or run a scheduled refresh, then releases the chlorinator after a configurable idle time, so the vendor app is no longer locked out. New options: idle disconnect time and refresh interval; the pause length is now editable too. A new **Stay Connected** switch flips between persistent and on-demand at runtime without reloading; the choice is remembered across restarts. Persistent mode remains the default and is unchanged.
 - Manual credential entry is offered on the first config-flow screen, for firmware 2.7+ where BLE onboarding is blocked, with README steps for extracting the credentials from the official Android app. Based on davidbell81's work in #2.
+- Manifest `categories` set to `water.pools_spas`, which clears the HACS validation warning and lists the integration under Pools and spas.
 
 ### Changed
 
+- Minimum Home Assistant raised from 2024.6.0 to 2026.7.1, and CI now runs on Python 3.14.2 (Home Assistant 2026.7 requires it). The old minimum was already inaccurate: the frontend card registration needs `async_register_static_paths` (Home Assistant 2024.7), and the options flow needs `OptionsFlow.config_entry`, which does not exist in 2024.6.0. Every Home Assistant import was checked against the 2026.7.0 and 2026.11.0 sources and no code changes were needed.
 - Entity commands and services now go through `coordinator.async_session()`, which is a connected-check in persistent mode and opens a session in on-demand mode.
 
 ## [0.3.0-beta.3] - 2026-07-10

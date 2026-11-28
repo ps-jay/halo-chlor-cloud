@@ -2,21 +2,13 @@
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
 import pytest
+from jsonc import load_jsonc as _load_jsonc
 
 ROOT = Path(__file__).resolve().parents[1]
-
-# Matches a JSON string (kept) or a // or /* */ comment (dropped).
-_JSONC_TOKEN = re.compile(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*.*?\*/', re.DOTALL)
-
-
-def _load_jsonc(path: Path) -> dict:
-    text = _JSONC_TOKEN.sub(lambda match: match.group(1) or "", path.read_text())
-    return json.loads(re.sub(r",(\s*[}\]])", r"\1", text))
 
 
 def test_renovate_config_parses_and_extends_the_recommended_preset():

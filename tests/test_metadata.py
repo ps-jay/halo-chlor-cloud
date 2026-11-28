@@ -39,3 +39,25 @@ def test_websockets_floor_matches_what_home_assistant_ships_and_the_api_used():
     Home Assistant 2026.7 to 2026.11 all require websockets>=15.0.1, so that is the floor.
     """
     assert "websockets>=15.0.1" in _load(INTEGRATION / "manifest.json")["requirements"]
+
+
+def _pinned(name: str, package: str) -> str:
+    """The version a requirements file pins for ``package``."""
+    for line in (ROOT / name).read_text().splitlines():
+        if line.startswith(f"{package}=="):
+            return line.split("==", 1)[1].strip()
+    raise AssertionError(f"{name} does not pin {package}")
+
+
+def test_minimum_test_leg_runs_against_the_declared_minimum_home_assistant():
+    """pytest-homeassistant's version is its Home Assistant version, so this is what CI verifies."""
+    assert _pinned("requirements-test.txt", "pytest-homeassistant") == _load(ROOT / "hacs.json")["homeassistant"]
+
+
+def test_minimum_test_leg_runs_against_the_declared_websockets_floor():
+    floor = next(
+        requirement.split(">=", 1)[1]
+        for requirement in _load(INTEGRATION / "manifest.json")["requirements"]
+        if requirement.startswith("websockets>=")
+    )
+    assert _pinned("requirements-test.txt", "websockets") == floor

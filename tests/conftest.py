@@ -1,193 +1,51 @@
-"""Test harness that loads the integration without Home Assistant installed.
+"""Fixtures for tests that run against real Home Assistant.
 
-Home Assistant is large and slow to install, so these are unit tests of the
-integration's own logic (the cloud coordinator, the acid tracker and the
-payload parsers) with the handful of Home Assistant names they import
-replaced by minimal stand-ins. They do not exercise real Home Assistant
-behaviour such as config flows, entity registration or services. Anything that
-needs the real thing belongs in an integration test using
-``pytest-homeassistant-custom-component``.
+The only thing faked is the network client, ``HaloWebSocketClient``: there is no
+Chlorinator to talk to, and ``pytest-homeassistant`` blocks real sockets anyway.
+Everything else (the ``hass`` instance, config entries, the entity and device
+registries, config flows, services, storage) is the real Home Assistant.
 
-The integration package's own ``__init__.py`` imports a lot of Home Assistant,
-so it is never executed here. The directory is instead registered under the
-synthetic package name ``halo`` and individual submodules are imported from it.
+``pytest-homeassistant`` enables custom integrations by default, and ``pytest.ini``
+puts the repository root on ``sys.path`` so ``custom_components`` is importable.
 """
 
 from __future__ import annotations
 
-import asyncio
 import datetime
-import functools
-import importlib
-import sys
-import types
-from pathlib import Path
-from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
-INTEGRATION_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "astralpool_halo_cloud"
+from custom_components.astralpool_halo_cloud import coordinator as coordinator_module
+from custom_components.astralpool_halo_cloud.pychlorinator_cloud.websocket_client import ChlorinatorLiveData
 
-NOTIFICATIONS: list[dict] = []
+DOMAIN = "astralpool_halo_cloud"
+SERIAL = "1234567"
+DEVICE_NAME = f"Halo {SERIAL}"
 
-
-# --------------------------------------------------------------------------
-# Home Assistant stand-ins
-# --------------------------------------------------------------------------
-def _module(name: str, **attrs: object) -> types.ModuleType:
-    module = types.ModuleType(name)
-    module.__dict__.update(attrs)
-    sys.modules[name] = module
-    return module
-
-
-class HomeAssistantError(Exception):
-    """Stand-in for homeassistant.exceptions.HomeAssistantError."""
-
-
-class DataUpdateCoordinator:
-    """Just enough of DataUpdateCoordinator for the Halo coordinator."""
-
-    def __init__(self, hass, logger, *, name, update_interval=None, config_entry=None):
-        self.hass = hass
-        self.update_interval = update_interval
-        self.data = None
-        self.pushes = 0
-
-    def async_set_updated_data(self, data):
-        self.data = data
-        self.pushes += 1
-
-    def async_update_listeners(self):
-        pass
-
-    def __class_getitem__(cls, item):
-        return cls
-
-
-class Store:
-    """In-memory replacement for homeassistant.helpers.storage.Store."""
-
-    saved: dict | None = None
-
-    def __init__(self, *args, **kwargs):
-        pass
-
-    async def async_load(self):
-        return Store.saved
-
-    async def async_save(self, data):
-        Store.saved = dict(data)
-
-
-class ConfigFlow:
-    """Records what a config flow returns instead of driving Home Assistant's flow manager."""
-
-    unique_id: str | None = None
-
-    def __init_subclass__(cls, *, domain=None, **kwargs):
-        super().__init_subclass__(**kwargs)
-        cls.domain = domain
-
-    def async_show_form(self, *, step_id, data_schema=None, errors=None, description_placeholders=None):
-        return {
-            "type": "form",
-            "step_id": step_id,
-            "data_schema": data_schema,
-            "errors": errors or {},
-            "description_placeholders": description_placeholders or {},
-        }
-
-    def async_create_entry(self, *, title, data):
-        return {"type": "create_entry", "title": title, "data": data}
-
-    async def async_set_unique_id(self, unique_id, *, raise_on_progress=True):
-        self.unique_id = unique_id
-
-    def _abort_if_unique_id_configured(self):
-        pass
-
-
-class OptionsFlow:
-    config_entry = None
-
-    def async_show_form(self, *, step_id, data_schema=None, errors=None):
-        return {"type": "form", "step_id": step_id, "data_schema": data_schema, "errors": errors or {}}
-
-    def async_create_entry(self, *, data, title=""):
-        return {"type": "create_entry", "title": title, "data": data}
-
-
-def _install_home_assistant_stubs() -> None:
-    _module("homeassistant")
-    _module("homeassistant.components")
-    _module(
-        "homeassistant.components.persistent_notification",
-        async_create=lambda *args, **kwargs: NOTIFICATIONS.append(kwargs),
-        async_dismiss=lambda *args, **kwargs: None,
-    )
-    _module(
-        "homeassistant.config_entries",
-        ConfigEntry=object,
-        ConfigFlow=ConfigFlow,
-        OptionsFlow=OptionsFlow,
-    )
-    _module("homeassistant.data_entry_flow", FlowResult=dict)
-    _module("homeassistant.helpers.selector", selector=lambda config: config)
-    _module("homeassistant.const", EVENT_HOMEASSISTANT_STARTED="homeassistant_started")
-    _module(
-        "homeassistant.core",
-        CALLBACK_TYPE=object,
-        CoreState=object,
-        HomeAssistant=object,
-        callback=lambda func: func,
-    )
-    _module("homeassistant.exceptions", HomeAssistantError=HomeAssistantError)
-    _module("homeassistant.helpers")
-    _module(
-        "homeassistant.helpers.event",
-        async_track_time_interval=lambda *args, **kwargs: lambda: None,
-    )
-    _module(
-        "homeassistant.helpers.update_coordinator",
-        DataUpdateCoordinator=DataUpdateCoordinator,
-    )
-    _module("homeassistant.helpers.storage", Store=Store)
-    dt_util = _module(
-        "homeassistant.util.dt",
-        utcnow=lambda: datetime.datetime.now(datetime.UTC),
-        parse_datetime=datetime.datetime.fromisoformat,
-    )
-    _module("homeassistant.util", dt=dt_util)
-
-
-_install_home_assistant_stubs()
-_package = types.ModuleType("halo")
-_package.__path__ = [str(INTEGRATION_DIR)]
-sys.modules["halo"] = _package
-
-
-# --------------------------------------------------------------------------
-# Fakes used by the tests
-# --------------------------------------------------------------------------
-class FakeData:
-    connected = False
-    last_update = None
+ON_DEMAND = {"connection_mode": "on_demand", "poll_interval_minutes": 0}
 
 
 class FakeClient:
-    """Stands in for HaloWebSocketClient."""
+    """Stands in for HaloWebSocketClient. Records what the integration asks of it."""
 
-    def __init__(self):
-        self.data = FakeData()
-        self.on_disconnect = None
+    instances: list[FakeClient] = []
+    availability: dict = {"type": "query"}
+    availability_error: Exception | None = None
+
+    def __init__(self, **kwargs):
+        self.kwargs = kwargs
+        self.data = ChlorinatorLiveData()
         self.on_data = None
-        self.connects = 0
-        self.disconnects = 0
+        self.on_disconnect = None
         self.last_session_duration_seconds = None
         self._quiet_reconnect = False
+        self.connects = 0
+        self.disconnects = 0
         self.connect_errors: list[Exception] = []
-        self.sent: list[str] = []
+        self.sent: list[tuple] = []
+        FakeClient.instances.append(self)
 
     async def connect(self):
         self.connects += 1
@@ -203,9 +61,13 @@ class FakeClient:
         if self.on_disconnect:
             self.on_disconnect()
 
-    async def set_pump_speed_high(self):
-        assert self.data.connected, "command sent without a session"
-        self.sent.append("high")
+    async def request_data(self, *args, **kwargs):
+        pass
+
+    async def query_availability(self):
+        if FakeClient.availability_error is not None:
+            raise FakeClient.availability_error
+        return FakeClient.availability
 
     def server_kick(self):
         """Simulate the cloud relay ending the session."""
@@ -213,86 +75,107 @@ class FakeClient:
         if self.on_disconnect:
             self.on_disconnect()
 
+    # Methods the entities and services call; each just records the call.
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
 
-class FakeConfigEntries:
-    def async_update_entry(self, entry, *, options):
-        entry.options = options
+        async def record(*args, **kwargs):
+            assert self.data.connected, f"{name}() called without a session"
+            self.sent.append((name, args, kwargs))
 
-
-class FakeHass:
-    def __init__(self):
-        self.config_entries = FakeConfigEntries()
-
-    @property
-    def loop(self):
-        return asyncio.get_running_loop()
-
-    def async_create_task(self, coro):
-        return asyncio.get_running_loop().create_task(coro)
-
-
-# --------------------------------------------------------------------------
-# Fixtures and helpers
-# --------------------------------------------------------------------------
-def run_async(func):
-    """Run an ``async def`` test on a fresh event loop."""
-
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        return asyncio.run(func(*args, **kwargs))
-
-    return wrapper
-
-
-@pytest.fixture
-def coordinator_module():
-    return importlib.import_module("halo.coordinator")
-
-
-@pytest.fixture
-def exceptions_module():
-    return importlib.import_module("halo.pychlorinator_cloud.exceptions")
+        return record
 
 
 @pytest.fixture(autouse=True)
-def _reset_shared_state():
-    NOTIFICATIONS.clear()
-    Store.saved = None
-    yield
+def fake_client():
+    """Replace the network client at both places that import it."""
+    FakeClient.instances = []
+    FakeClient.availability = {"type": "query"}
+    FakeClient.availability_error = None
+    with (
+        patch("custom_components.astralpool_halo_cloud.coordinator.HaloWebSocketClient", FakeClient),
+        patch("custom_components.astralpool_halo_cloud.config_flow.HaloWebSocketClient", FakeClient),
+    ):
+        yield FakeClient
 
 
 @pytest.fixture
-def fast_timers(monkeypatch, coordinator_module):
+def notifications():
+    """The 'cloud unreachable' persistent notification, which must not fire when we disconnect ourselves."""
+    with (
+        patch.object(coordinator_module.persistent_notification, "async_create", MagicMock()) as create,
+        patch.object(coordinator_module.persistent_notification, "async_dismiss", MagicMock()),
+    ):
+        yield create
+
+
+@pytest.fixture
+def fast_timers(monkeypatch):
     """Shrink the on-demand timings so tests run in milliseconds."""
     monkeypatch.setattr(coordinator_module, "_ON_DEMAND_MIN_SESSION_SECONDS", 0)
     monkeypatch.setattr(coordinator_module, "_ON_DEMAND_CONNECT_RETRY_DELAY", 0)
-    monkeypatch.setattr(
-        coordinator_module.HaloCloudCoordinator,
-        "idle_disconnect_seconds",
-        property(lambda self: 0.2),
-    )
+    monkeypatch.setattr(coordinator_module.HaloCloudCoordinator, "idle_disconnect_seconds", property(lambda self: 0.2))
 
 
 @pytest.fixture
-def make_coordinator(coordinator_module, fast_timers):
-    """Build a coordinator wired to a FakeClient."""
+def make_entry(hass):
+    """Build a config entry for the integration and add it to ``hass``."""
 
-    def factory(options=None):
-        entry = SimpleNamespace(
-            data={"serial_number": "1", "username": "u", "password": "p"},
+    def factory(options=None, serial=SERIAL, **data):
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            unique_id=serial,
+            title=f"Halo {serial}",
+            data={
+                "serial_number": serial,
+                "username": "user",
+                "password": "secret",
+                "device_name": f"Halo {serial}",
+                "area_id": None,
+                **data,
+            },
             options=dict(options or {}),
-            entry_id="entry",
-            unique_id="1",
         )
-        coordinator = coordinator_module.HaloCloudCoordinator(FakeHass(), entry)
-        coordinator.client = FakeClient()
-        coordinator.client.on_disconnect = coordinator._handle_client_disconnect
-        coordinator.data = coordinator.client.data
-        return coordinator
+        entry.add_to_hass(hass)
+        return entry
 
     return factory
 
 
 @pytest.fixture
-def notifications():
-    return NOTIFICATIONS
+async def make_coordinator(hass, make_entry, fast_timers, notifications):
+    """Build a coordinator around the fake client, and shut it down afterwards.
+
+    Shutting down cancels the idle timer, the publish debounce and any connection manager
+    task, which the plugin would otherwise report as lingering.
+    """
+    created = []
+
+    def factory(options=None):
+        coordinator = coordinator_module.HaloCloudCoordinator(hass, make_entry(options))
+        created.append(coordinator)
+        return coordinator
+
+    yield factory
+    for coordinator in created:
+        await coordinator.async_shutdown()
+
+
+@pytest.fixture
+async def setup_integration(hass, make_entry):
+    """Set up a full config entry (all platforms) and unload it afterwards."""
+    entries = []
+
+    async def factory(options=ON_DEMAND, **kwargs):
+        entry = make_entry(options, **kwargs)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        entries.append(entry)
+        return entry
+
+    yield factory
+    for entry in entries:
+        if entry.state.recoverable:
+            await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

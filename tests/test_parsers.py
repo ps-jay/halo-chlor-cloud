@@ -2,22 +2,14 @@
 
 from __future__ import annotations
 
-import importlib
 import struct
 
 import pytest
 
+from custom_components.astralpool_halo_cloud.pychlorinator_cloud import payload_parsers as parsers
+from custom_components.astralpool_halo_cloud.pychlorinator_cloud.websocket_client import HaloWebSocketClient
+
 MEASUREMENTS_CMD_ID = 0x0259
-
-
-@pytest.fixture
-def parsers():
-    return importlib.import_module("halo.pychlorinator_cloud.payload_parsers")
-
-
-@pytest.fixture
-def client_module():
-    return importlib.import_module("halo.pychlorinator_cloud.websocket_client")
 
 
 def _measurements_frame(dosing_ml: int) -> bytes:
@@ -32,7 +24,7 @@ def _measurements_frame(dosing_ml: int) -> bytes:
     return bytes([0x01]) + struct.pack("<H", MEASUREMENTS_CMD_ID) + bytes(body[:15]).ljust(17, b"\0")
 
 
-def test_measurements_frame_is_parsed(parsers):
+def test_measurements_frame_is_parsed():
     parsed = parsers.parse_data_payload(_measurements_frame(756))
     assert parsed["type"] == "statistics_a"
     assert parsed["acid_dosing_ml_today"] == 756
@@ -43,19 +35,19 @@ def test_measurements_frame_is_parsed(parsers):
     assert parsed["filter_pump_minutes_today"] == 90
 
 
-def test_old_seconds_key_is_gone(parsers):
+def test_old_seconds_key_is_gone():
     assert "acid_dosing_seconds_today" not in parsers.parse_data_payload(_measurements_frame(1))
 
 
 @pytest.mark.parametrize("dosing_ml", [0, 263, 756, 65535])
-def test_dosing_counter_reaches_the_live_data_model(parsers, client_module, dosing_ml):
+def test_dosing_counter_reaches_the_live_data_model(dosing_ml):
     raw = _measurements_frame(dosing_ml)
-    client = client_module.HaloWebSocketClient("1", "user", "password")
+    client = HaloWebSocketClient("1", "user", "password")
     client._update_data(parsers.parse_data_payload(raw), raw)
     assert client.data.acid_dosing_ml_today == dosing_ml
 
 
-def test_short_measurements_frame_is_reported_not_raised(parsers):
+def test_short_measurements_frame_is_reported_not_raised():
     frame = bytes([0x01]) + struct.pack("<H", MEASUREMENTS_CMD_ID) + bytes(5)
     parsed = parsers.parse_data_payload(frame)
     assert parsed.get("error") or parsed.get("type") != "statistics_a"

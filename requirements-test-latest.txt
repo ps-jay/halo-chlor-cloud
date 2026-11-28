@@ -1,0 +1,7 @@
+# Tests run against real Home Assistant: the LATEST release. Renovate keeps these current.
+# pytest-homeassistant installs exactly that Home Assistant, and pins pytest itself.
+pytest-homeassistant==2026.11.3
+
+# Integration requirements are installed by Home Assistant at runtime, never by the
+# test package, so list them here.
+websockets==17.4

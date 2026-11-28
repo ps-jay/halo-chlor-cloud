@@ -158,7 +158,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         from .acid import AcidReservoirTracker
 
         self.acid = AcidReservoirTracker(hass, entry.entry_id)
-        self._acid_last_secs: int | None = None
+        self._acid_last_ml: int | None = None
         self._acid_poll_unsub: CALLBACK_TYPE | None = None
         self.client.on_data = self._handle_client_data
         self.client.on_disconnect = self._handle_client_disconnect
@@ -172,12 +172,12 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
     @callback
     def _maybe_ingest_acid(self) -> None:
         """Feed a fresh acid-dosing reading into the reservoir tracker."""
-        dosing_today = self.client.data.acid_dosing_seconds_today
+        dosing_today = self.client.data.acid_dosing_ml_today
 
-        if dosing_today is None or dosing_today == self._acid_last_secs:
+        if dosing_today is None or dosing_today == self._acid_last_ml:
             return
 
-        self._acid_last_secs = dosing_today
+        self._acid_last_ml = dosing_today
 
         self.hass.async_create_task(self.acid.async_ingest(dosing_today))
 

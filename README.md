@@ -5,7 +5,7 @@
 > [!CAUTION]
 > **This is a cut-down fork, kept small for one particular setup. If you are not sure it suits yours, use [Rob Markoski's original integration](https://github.com/robmarkoski/pychlorinator-cloud) instead.**
 >
-> It reads the controller's state and offers only a handful of controls. Most of the original's controls and extras have been removed (see [About this fork](#about-this-fork)), and it has no Lovelace cards of its own. **It is built for a Halo Chlor on its own, and does not support the Halo Hub or Halo Xpand expansion modules**, which add heater, valve, extra pump and outlet control. Some of their readings may still appear (heater, valve and relay sensors), but nothing here is designed for or tested with them. If you have either, this fork is not for you. If you want any of the removed features, start from the original.
+> It reads the controller's state and offers only a handful of controls. Most of the original's controls and extras have been removed (see [About this fork](#about-this-fork)), and it has no Lovelace cards of its own. **It is built for a Halo Chlor on its own, and does not support the Halo Hub or Halo Xpand expansion modules**, which add heater, valve, extra pump and outlet control. Some readings that normally come from equipment like that still appear (heater, valve and relay sensors). On the author's unit a Viron Connect 10 appears to take the place of the Hub and Xpand, and the Halo reads some values from it, such as valve positions. See [Equipment attached to the Halo Chlor](#equipment-attached-to-the-halo-chlor). If you have either, this fork is not for you. If you want any of the removed features, start from the original.
 >
 > It uses an unofficial, reverse-engineered cloud protocol, so it may stop working at any time. There is no stability promise, no warranty, and no vendor support path.
 >
@@ -156,6 +156,14 @@ These are intended for advanced troubleshooting (see the pre-release note above 
 | Valves | `valve_0_active`, `valve_1_active` |
 | Equipment names | `valve1_name` to `valve4_name` (each with `is_custom_name` attribute) |
 | Controller notices | `controller_notice_active`, `controller_fault_active` (`error_message` carries `severity`, `category`, `reason`, `recommended_action`, `raw_code` attributes) |
+
+### Equipment attached to the Halo Chlor
+
+Some sensors above describe equipment attached to the controller rather than the Halo Chlor itself, such as the valve sensors and the heater, gas-heater and solar sensors. AstralPool's Halo Hub and Halo Xpand are the expansion modules that normally provide that equipment control, and this fork does not support either.
+
+The author's unit has neither. A Viron Connect 10 appears to take their place, and the Halo Chlor reads some values from it, such as valve positions. The sensors here show what the Halo Chlor reports, so on that setup some of them follow the Connect 10. Only that setup has been looked at: on a Halo Chlor without a Connect 10, or with a Hub or Xpand, these sensors may read as unknown, show different values, or not be useful.
+
+This fork only reads these values. It has no controls for that equipment, and it does not talk to the Connect 10: it only talks to the Halo Chlor's cloud.
 
 ### Refresh
 
@@ -542,7 +550,7 @@ This project is licensed under the [MIT License](LICENSE). The licence keeps the
 > [!CAUTION]
 > **This is a cut-down fork, kept small for one particular setup. If you are not sure it suits yours, use [Rob Markoski's original integration](https://github.com/robmarkoski/pychlorinator-cloud) instead.**
 >
-> It reads the controller's state and offers only a handful of controls. Most of the original's controls and extras have been removed (see [About this fork](#about-this-fork)), and it has no Lovelace cards of its own. **It is built for a Halo Chlor on its own, and does not support the Halo Hub or Halo Xpand expansion modules**, which add heater, valve, extra pump and outlet control. Some of their readings may still appear (heater, valve and relay sensors), but nothing here is designed for or tested with them. If you have either, this fork is not for you. If you want any of the removed features, start from the original.
+> It reads the controller's state and offers only a handful of controls. Most of the original's controls and extras have been removed (see [About this fork](#about-this-fork)), and it has no Lovelace cards of its own. **It is built for a Halo Chlor on its own, and does not support the Halo Hub or Halo Xpand expansion modules**, which add heater, valve, extra pump and outlet control. Some readings that normally come from equipment like that still appear (heater, valve and relay sensors). On the author's unit a Viron Connect 10 appears to take the place of the Hub and Xpand, and the Halo reads some values from it, such as valve positions. See [Equipment attached to the Halo Chlor](#equipment-attached-to-the-halo-chlor). If you have either, this fork is not for you. If you want any of the removed features, start from the original.
 >
 > It uses an unofficial, reverse-engineered cloud protocol, so it may stop working at any time. There is no stability promise, no warranty, and no vendor support path.
 >

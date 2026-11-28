@@ -29,7 +29,7 @@
 
 AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes around 165 Home Assistant entities (88 sensors, 49 binary sensors, 11 selects, 6 numbers, 9 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
+The integration exposes 162 Home Assistant entities (86 sensors, 49 binary sensors, 11 selects, 6 numbers, 9 buttons, 1 switch), five `astralpool_halo_cloud.*` service calls, and bundled Lovelace cards for timer/schedule editing.
 
 > [!NOTE]
 > In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.

@@ -45,6 +45,7 @@ class FakeClient:
         self.disconnects = 0
         self.connect_errors: list[Exception] = []
         self.sent: list[tuple] = []
+        self.raises: dict[str, Exception] = {}
         FakeClient.instances.append(self)
 
     async def connect(self):
@@ -83,6 +84,8 @@ class FakeClient:
         async def record(*args, **kwargs):
             assert self.data.connected, f"{name}() called without a session"
             self.sent.append((name, args, kwargs))
+            if name in self.raises:
+                raise self.raises[name]
 
         return record
 

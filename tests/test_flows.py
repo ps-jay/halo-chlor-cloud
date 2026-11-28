@@ -1,6 +1,7 @@
 """The config flow and options flow, driven through Home Assistant's real flow manager.
 
-Tests that create an entry use ``mock_setup_entry`` so they exercise only the flow.
+Tests that create an entry use ``mock_setup_entry`` so they exercise only the flow;
+the options flow test sets the integration up properly.
 """
 
 from __future__ import annotations
@@ -8,7 +9,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
-from conftest import DEVICE_NAME, DOMAIN, SERIAL, FakeClient
+from conftest import DEVICE_NAME, DOMAIN, ON_DEMAND, SERIAL, FakeClient
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
@@ -100,3 +101,32 @@ async def test_the_same_serial_cannot_be_added_twice(hass, mock_setup_entry):
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+async def test_options_apply_live_without_reloading_the_entry(hass, setup_integration):
+    entry = await setup_integration(ON_DEMAND)
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+
+    with patch.object(hass.config_entries, "async_reload") as reload:
+        result = await hass.config_entries.options.async_init(entry.entry_id)
+        assert result["type"] is FlowResultType.FORM
+        assert result["step_id"] == "init"
+
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"],
+            {
+                "connection_mode": "persistent",
+                "idle_disconnect_seconds": 90,
+                "poll_interval_minutes": 15,
+                "connection_pause_minutes": 20,
+            },
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["connection_mode"] == "persistent"
+    assert entry.options["idle_disconnect_seconds"] == 90
+    assert all(type(entry.options[key]) is int for key in ("idle_disconnect_seconds", "poll_interval_minutes", "connection_pause_minutes"))
+    assert not reload.called, "changing options must not reload the entry"
+    assert hass.data[DOMAIN][entry.entry_id] is coordinator, "the coordinator must be the same object"
+    assert coordinator.connection_mode == "persistent"

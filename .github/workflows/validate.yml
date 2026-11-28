@@ -63,7 +63,17 @@ jobs:
         run: ruff format --check --diff .
 
   mypy:
+    name: mypy (${{ matrix.ha }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The same two Home Assistant versions as the tests job.
+          - ha: minimum
+            requirements: requirements-test.txt
+          - ha: latest
+            requirements: requirements-test-latest.txt
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -74,15 +84,15 @@ jobs:
           python-version: '3.14'
           cache: pip
           cache-dependency-path: |
-            requirements-test-latest.txt
+            ${{ matrix.requirements }}
             requirements-mypy.txt
 
       # mypy checks against the real Home Assistant types, so Home Assistant
-      # (the latest release, as in the tests job) is installed too.
+      # is installed too.
       - name: Install Home Assistant and mypy
         run: >-
           python -m pip install
-          -r requirements-test-latest.txt
+          -r ${{ matrix.requirements }}
           -r requirements-mypy.txt
 
       - name: Check types

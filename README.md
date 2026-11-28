@@ -560,10 +560,10 @@ ruff check .
 ruff format --check --diff .   # drop --check --diff to apply the formatting
 ```
 
-The `mypy` job type-checks `custom_components` in `--strict` mode, the Home Assistant core standard, against the real Home Assistant types of the latest release. mypy is pinned in `requirements-mypy.txt` and configured in `pyproject.toml`. Home Assistant installs `probatio` as `voluptuous` when it starts, which mypy cannot see, so `typings/voluptuous` makes the two resolve to the same thing. To run it locally:
+The `mypy` job type-checks `custom_components` in `--strict` mode, the Home Assistant core standard, against the real Home Assistant types of both the minimum and the latest version, like the tests. mypy is pinned in `requirements-mypy.txt` and configured in `pyproject.toml`. Home Assistant installs `probatio` as `voluptuous` when it starts, which mypy cannot see, so `typings/voluptuous` makes the two resolve to the same thing. To run it locally:
 
 ```bash
-python -m pip install -r requirements-test-latest.txt -r requirements-mypy.txt
+python -m pip install -r requirements-test-latest.txt -r requirements-mypy.txt    # or requirements-test.txt
 mypy
 ```
 

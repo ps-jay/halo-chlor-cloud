@@ -1,4 +1,5 @@
-# Installed on top of requirements-test-latest.txt by the mypy job in the Validate
-# workflow: mypy checks against the real, latest Home Assistant types.
+# Installed on top of requirements-test.txt and requirements-test-latest.txt by the
+# mypy job in the Validate workflow: mypy checks against the real Home Assistant
+# types of both the minimum and the latest version.
 # Pinned exactly so Renovate can update it; ranges are never changed.
 mypy==2.4.1

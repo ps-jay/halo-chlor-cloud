@@ -32,7 +32,9 @@ def test_mypy_is_pinned_exactly():
     assert "mypy==" in (ROOT / "requirements-mypy.txt").read_text()
 
 
-def test_ci_runs_mypy_against_the_latest_home_assistant():
-    assert "requirements-test-latest.txt" in WORKFLOW
-    assert "requirements-mypy.txt" in WORKFLOW
-    assert "run: mypy" in WORKFLOW
+def test_ci_runs_mypy_against_both_home_assistant_versions():
+    job = WORKFLOW.split("\n  mypy:\n")[1].split("\n  tests:\n")[0]
+    assert "requirements: requirements-test.txt" in job
+    assert "requirements: requirements-test-latest.txt" in job
+    assert "requirements-mypy.txt" in job
+    assert "run: mypy" in job

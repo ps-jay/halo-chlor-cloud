@@ -486,7 +486,7 @@ No promises and no timeline. These are the main known gaps:
 - Local-mode / direct-controller bypass. Currently the integration is cloud-only via AstralPool's relay. A direct-WiFi or LAN-discovery path would survive cloud outages but is not implemented.
 - Optional logical child devices for pump, lights, valves, and other accessory groups, using Home Assistant `via_device` for better area targeting and dashboards.
 - Confirm on-demand connection against a real chlorinator, including whether frequent client-initiated disconnects affect the cloud relay.
-- Home Assistant integration tests. The current tests stub Home Assistant, so they do not cover config flows, entity registration or services.
+- An end-to-end test against a fake Halo cloud server. The tests fake the network client, so the real WebSocket client and protocol handling are only covered by the parser tests.
 - Broader hardware matrix testing. This has only been tested on one controller so far.
 - HACS default repository inclusion. For now it must be added as a custom repository.
 
@@ -533,14 +533,18 @@ Please keep safety-critical or dosing-related changes conservative.
 
 ### Running the tests
 
-The unit tests need only Python `3.14` or newer, `pytest` and `websockets`. Home Assistant itself is not installed: `tests/conftest.py` stubs the few Home Assistant names the code imports, so the tests cover the coordinator, acid tracker and parsers rather than real Home Assistant behaviour.
+The tests run against **real Home Assistant**, using the official `pytest-homeassistant` package. Only the network client (`HaloWebSocketClient`) is faked, so config flows, config entries, the entity and device registries, services and storage are all the real thing. The package's version is the Home Assistant version it installs.
+
+CI runs them on two versions: the declared minimum, `2026.11.0` (`requirements-test.txt`, which must equal `homeassistant` in `hacs.json`), and the latest release (`requirements-test-latest.txt`). The minimum leg also pins `websockets` to the manifest floor, so that floor is exercised too.
 
 ```bash
-python -m pip install -r requirements-test.txt
+python -m pip install -r requirements-test.txt    # or requirements-test-latest.txt
 python -m pytest
 ```
 
-The Validate workflow runs the same tests, a lint job, a compile check, `hassfest` and the HACS validator on every pull request.
+It needs Python 3.14.2 or newer, which Home Assistant 2026.11 requires. Installing Home Assistant takes about a minute and the tests then take under a minute (measured locally). `pytest.ini` disables the `respx` plugin, because Home Assistant 2026.11 aliases `httpx` on import and `respx` imports it first.
+
+The Validate workflow runs the tests on both versions, a lint job, a compile check, `hassfest` and the HACS validator on every pull request.
 
 The lint job runs `yamllint --strict` with the default rules (every YAML file starts with `---`), `actionlint` on the workflows, and `ruff` for Python: `ruff check` for linting and `ruff format` for formatting, at a line length of 140. The rules are chosen explicitly in `pyproject.toml`. To run it locally:
 
@@ -560,6 +564,7 @@ The formatting commits are listed in `.git-blame-ignore-revs`; run `git config b
 
 - Minor, patch and digest updates are grouped into one pull request and merged automatically once the Validate workflow passes.
 - Major updates are grouped into a separate pull request and are never merged automatically.
+- Home Assistant and its test package are updated together, in `requirements-test-latest.txt`. `requirements-test.txt` is the minimum-version test leg and is never updated by Renovate: it must equal the minimum Home Assistant in `hacs.json`, so it changes only when that does.
 - The `requirements` in `manifest.json` (a lower bound for users), the minimum Home Assistant version in `hacs.json`, and the actions that follow a branch (`hassfest@master`, `hacs/action@main`) are deliberately left alone.
 
 The workflow needs a repository secret named `RENOVATE_TOKEN`. The built-in `GITHUB_TOKEN` cannot be used, because it cannot trigger workflows or edit files under `.github/workflows`. Create a fine-grained personal access token limited to this repository, with read and write access to Contents, Issues, Pull requests and Workflows (and read access to Commit statuses and Metadata), and save it under **Settings → Secrets and variables → Actions**. Without it the workflow fails at the Renovate step and nothing else is affected.

@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The README warning now says this is a cut-down fork without Halo Hub or Halo Xpand support, and points to the original integration. The copy of the warning repeated at the bottom of the README is removed. A new README section, "Equipment attached to the Halo Chlor", explains that the valve, heater, solar and relay readings come from whatever is attached to the controller, which on the author's unit is a Viron Connect 10 that the Halo reads some values from, such as valve positions.
+- The README warning now says this is a cut-down fork without Halo Hub or Halo Xpand support, and points to the original integration. The copy of the warning repeated at the bottom of the README is removed, and so is the "Operational Warnings" caution about dosing controls, which no longer exist. A new README section, "Equipment attached to the Halo Chlor", explains that the valve, heater, solar and relay readings come from whatever is attached to the controller, which on the author's unit is a Viron Connect 10 that the Halo reads some values from, such as valve positions.
 
 ### Removed
 

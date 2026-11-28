@@ -413,9 +413,6 @@ The Python package contains lower-level local/LAN DTLS client code that can deri
 >
 > While it is stuck, do not keep forcing reconnects and do not run the vendor app at the same time, as both make it worse. Use the Pause Cloud Connection button to back off until you can power-cycle.
 
-> [!CAUTION]
-> Pool equipment can affect water chemistry and hardware. Keep the vendor app, the physical controller, and direct water testing as ground truth. Dosing controls in Home Assistant are not a substitute for water testing.
-
 ## Planned Features
 
 No promises and no timeline. These are the main known gaps:

@@ -1,7 +1,8 @@
 """The config flow and options flow, driven through Home Assistant's real flow manager.
 
-Tests that create an entry use ``mock_setup_entry`` so they exercise only the flow;
-the options flow test sets the integration up properly.
+Setup logs in to the cloud with the entered credentials (here the fake client), because only a
+real login proves the username and password. Tests that create an entry use ``mock_setup_entry``
+so they exercise only the flow; the options flow test sets the integration up properly.
 """
 
 from __future__ import annotations
@@ -13,6 +14,8 @@ from conftest import DEVICE_NAME, DOMAIN, ON_DEMAND, SERIAL, FakeClient
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.astralpool_halo_cloud.pychlorinator_cloud import exceptions
 
 CREDENTIALS = {"serial_number": f" {SERIAL} ", "username": " abc-123 ", "password": " s3cret "}
 
@@ -28,6 +31,12 @@ async def _start(hass):
     return await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
 
 
+def _suggested(result, field):
+    """The value the form pre-fills for ``field``."""
+    key = next(key for key in result["data_schema"].schema if str(key) == field)
+    return (key.description or {}).get("suggested_value")
+
+
 async def test_first_screen_asks_for_the_three_credentials(hass):
     result = await _start(hass)
 
@@ -40,7 +49,6 @@ async def test_a_complete_flow_creates_the_entry_with_stripped_values(hass, mock
     result = await _start(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
 
-    assert FakeClient.instances[-1].kwargs == {"serial_number": SERIAL, "username": "abc-123", "password": "s3cret"}
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "device_details"
     assert result["description_placeholders"] == {"serial_number": SERIAL}
@@ -59,10 +67,68 @@ async def test_a_complete_flow_creates_the_entry_with_stripped_values(hass, mock
     assert result["result"].unique_id == SERIAL
 
 
+async def test_the_credentials_are_checked_by_logging_in_and_the_session_is_released(hass):
+    result = await _start(hass)
+    await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+
+    [client] = FakeClient.instances
+    assert client.kwargs == {"serial_number": SERIAL, "username": "abc-123", "password": "s3cret"}
+    assert client.connects == 1, "the check must really log in"
+    assert client.disconnects == 1, "the chlorinator allows one session, so it must be released"
+
+
+@pytest.mark.parametrize(
+    ("raised", "expected"),
+    [
+        (exceptions.SignallingAuthenticationError("wrong_credentials"), "invalid_auth"),
+        (exceptions.SignallingBusyError("busy"), "busy"),
+        (exceptions.SignallingRateLimitedError("slow down"), "rate_limited"),
+        (exceptions.SignallingDosProtectionError("dos protection"), "rate_limited"),
+        (exceptions.SignallingUnavailableError("offline"), "cannot_connect"),
+        (OSError("no route to host"), "cannot_connect"),
+    ],
+)
+async def test_each_login_failure_shows_its_own_error(hass, raised, expected):
+    FakeClient.default_connect_errors = [raised]
+    result = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": expected}
+
+
+async def test_a_wrong_password_can_be_corrected_without_retyping_everything(hass, mock_setup_entry):
+    FakeClient.default_connect_errors = [exceptions.SignallingAuthenticationError("wrong_credentials")]
+    result = await _start(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+
+    assert result["errors"] == {"base": "invalid_auth"}
+    # The form comes back pre-filled with exactly what was typed; the values are stripped when submitted again.
+    assert _suggested(result, "serial_number") == f" {SERIAL} "
+    assert _suggested(result, "username") == " abc-123 "
+    assert _suggested(result, "password") == " s3cret "
+
+    FakeClient.default_connect_errors = []
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {**CREDENTIALS, "password": "right"})
+    assert result["step_id"] == "device_details"
+
+
+async def test_a_wrong_login_never_creates_an_entry(hass, mock_setup_entry):
+    """The old check only asked whether the serial was online, so any password was accepted."""
+    FakeClient.default_connect_errors = [exceptions.SignallingAuthenticationError("wrong_credentials")]
+    result = await _start(hass)
+    await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+
+    assert not hass.config_entries.async_entries(DOMAIN)
+    assert not mock_setup_entry.called
+
+
 async def test_the_default_device_name_uses_the_serial(hass):
     result = await _start(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
 
+    assert _suggested(result, "device_name") is None
     default = next(key.default() for key in result["data_schema"].schema if str(key) == "device_name")
     assert default == DEVICE_NAME
 
@@ -77,30 +143,15 @@ async def test_a_blank_device_name_is_rejected(hass):
     assert result["errors"] == {"device_name": "device_name_required"}
 
 
-@pytest.mark.parametrize(
-    ("availability", "error"),
-    [({"type": "query"}, OSError("offline")), ({"type": "something-else"}, None)],
-    ids=["connection error", "unexpected response"],
-)
-async def test_unreachable_or_rejected_credentials_show_an_error(hass, availability, error):
-    FakeClient.availability = availability
-    FakeClient.availability_error = error
-    result = await _start(hass)
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
-
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "user"
-    assert result["errors"] == {"base": "cannot_connect"}
-
-
-async def test_the_same_serial_cannot_be_added_twice(hass, mock_setup_entry):
+async def test_the_same_serial_is_refused_before_any_login(hass, mock_setup_entry):
+    """An existing entry holds the cloud session, so logging in again would only report 'busy'."""
     MockConfigEntry(domain=DOMAIN, unique_id=SERIAL, data={}).add_to_hass(hass)
     result = await _start(hass)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"device_name": "Pool"})
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+    assert FakeClient.instances == [], "no login should have been attempted"
 
 
 async def test_options_apply_live_without_reloading_the_entry(hass, setup_integration):

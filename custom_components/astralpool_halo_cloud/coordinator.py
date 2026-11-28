@@ -161,6 +161,24 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         self.client.on_data = self._handle_client_data
         self.client.on_disconnect = self._handle_client_disconnect
         self.data = self.client.data
+        self._reauth_requested = False
+
+    @callback
+    def _async_start_reauth(self, err: Exception) -> None:
+        """Ask Home Assistant to re-authenticate, once, after the cloud rejects the credentials.
+
+        Retrying credentials the cloud has rejected cannot succeed. Home Assistant shows a repair
+        prompt, and entering new credentials reloads the entry, which builds a fresh coordinator.
+        """
+        if self._reauth_requested:
+            return
+        self._reauth_requested = True
+        _LOGGER.error(
+            "The cloud rejected the stored credentials (%s). Re-authentication is needed: open the notification, or the integration "
+            "page, and enter the username and password again",
+            err,
+        )
+        self._entry.async_start_reauth(self.hass)
 
     async def async_load_persistent_state(self) -> None:
         """Load HA-side persistent state (acid reservoir). Called during setup."""
@@ -465,6 +483,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
                     continue
                 except SignallingAuthenticationError as err:
                     self._connection_state = ConnectionState.DISCONNECTED
+                    self._async_start_reauth(err)
                     raise HomeAssistantError(f"Cloud authentication failed: {err}") from err
                 except (SignallingRateLimitedError, SignallingDosProtectionError) as err:
                     # Do not retry: hammering a rate-limited relay makes it worse.
@@ -874,17 +893,10 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
                     await self._wait_for_retry(delay)
                     backoff = min(effective_seed * 2, backoff_cap)
                 except SignallingAuthenticationError as err:
-                    delay = self._compute_backoff(_RECONNECT_BACKOFF_MAX)
-                    issue_key = f"auth:{err}"
-                    self._log_connection_issue(
-                        issue_key,
-                        logging.WARNING,
-                        "Cloud authentication failed (%s: %s); retrying in %.0fs",
-                        type(err).__name__,
-                        err,
-                        delay,
-                    )
-                    await self._wait_for_retry(delay)
+                    # Stop: the manager is restarted when the entry reloads with new credentials.
+                    self._connection_state = ConnectionState.DISCONNECTED
+                    self._async_start_reauth(err)
+                    break
                 except Exception as err:
                     delay = self._compute_backoff(backoff)
                     issue_key = f"unexpected:{type(err).__name__}:{err}"

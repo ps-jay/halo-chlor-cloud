@@ -11,6 +11,7 @@ The credentials are read from the official Halo Chlor Go app, because firmware
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import voluptuous as vol
@@ -36,9 +37,44 @@ from .const import (
     DOMAIN,
     default_device_name,
 )
+from .pychlorinator_cloud.exceptions import (
+    SignallingAuthenticationError,
+    SignallingBusyError,
+    SignallingDosProtectionError,
+    SignallingRateLimitedError,
+    SignallingUnavailableError,
+)
 from .pychlorinator_cloud.websocket_client import HaloWebSocketClient
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def _async_check_login(serial_number: str, username: str, password: str) -> str | None:
+    """Log in to the cloud with these credentials, then disconnect. Return an error key, or None on success.
+
+    Only a real login proves the username and password: asking whether the serial number is online
+    does not send them, so it accepts any credentials. The cloud allows one session per chlorinator,
+    so the session is released straight away.
+    """
+    client = HaloWebSocketClient(serial_number=serial_number, username=username, password=password)
+    try:
+        await client.connect()
+    except SignallingAuthenticationError:
+        return "invalid_auth"
+    except SignallingBusyError:
+        return "busy"
+    except SignallingRateLimitedError, SignallingDosProtectionError:
+        return "rate_limited"
+    except SignallingUnavailableError:
+        return "cannot_connect"
+    except Exception:
+        _LOGGER.exception("Could not log in to check the credentials")
+        return "cannot_connect"
+    try:
+        await client.disconnect()
+    except Exception:
+        _LOGGER.debug("Ignoring a failure to close the login check session", exc_info=True)
+    return None
 
 
 class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -63,7 +99,7 @@ class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return AstralPoolHaloCloudOptionsFlow()
 
     async def async_step_user(self, user_input: dict[str, str] | None = None) -> FlowResult:
-        """Ask for the controller's cloud credentials and check them."""
+        """Ask for the controller's cloud credentials and check them by logging in."""
         errors: dict[str, str] = {}
 
         if user_input is not None:
@@ -71,35 +107,58 @@ class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             username = user_input[CONF_USERNAME].strip()
             password = user_input[CONF_PASSWORD].strip()
 
-            # Try to verify the credentials
-            client = HaloWebSocketClient(
-                serial_number=serial,
-                username=username,
-                password=password,
-            )
+            # Before connecting: an entry that already holds the cloud session would make the check report "busy".
+            await self.async_set_unique_id(serial, raise_on_progress=False)
+            self._abort_if_unique_id_configured()
 
-            try:
-                result = await client.query_availability()
-                if result.get("success") or result.get("type") == "query":
-                    self._serial_number = serial
-                    self._username = username
-                    self._password = password
-                    return await self.async_step_device_details()
-                errors["base"] = "cannot_connect"
-            except Exception:
-                _LOGGER.exception("Failed to validate credentials")
-                errors["base"] = "cannot_connect"
+            if error := await _async_check_login(serial, username, password):
+                errors["base"] = error
+            else:
+                self._serial_number = serial
+                self._username = username
+                self._password = password
+                return await self.async_step_device_details()
 
         return self.async_show_form(
             step_id="user",
-            data_schema=vol.Schema(
-                {
-                    vol.Required(CONF_SERIAL_NUMBER): str,
-                    vol.Required(CONF_USERNAME): str,
-                    vol.Required(CONF_PASSWORD): str,
-                }
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(
+                    {
+                        vol.Required(CONF_SERIAL_NUMBER): str,
+                        vol.Required(CONF_USERNAME): str,
+                        vol.Required(CONF_PASSWORD): str,
+                    }
+                ),
+                user_input,
             ),
             errors=errors,
+        )
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> FlowResult:
+        """The cloud rejected the stored credentials: ask for new ones."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(self, user_input: dict[str, str] | None = None) -> FlowResult:
+        """Ask for a new username and password for the same chlorinator."""
+        entry = self._get_reauth_entry()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            username = user_input[CONF_USERNAME].strip()
+            password = user_input[CONF_PASSWORD].strip()
+            if error := await _async_check_login(entry.data[CONF_SERIAL_NUMBER], username, password):
+                errors["base"] = error
+            else:
+                return self.async_update_reload_and_abort(entry, data_updates={CONF_USERNAME: username, CONF_PASSWORD: password})
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str}),
+                user_input or {CONF_USERNAME: entry.data.get(CONF_USERNAME, "")},
+            ),
+            errors=errors,
+            description_placeholders={"name": entry.title, "serial_number": entry.data[CONF_SERIAL_NUMBER]},
         )
 
     async def async_step_device_details(self, user_input: dict[str, str] | None = None) -> FlowResult:

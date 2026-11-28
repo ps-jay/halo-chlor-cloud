@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Set up AstralPool Halo Cloud",
-        "description": "Enter the controller's cloud credentials: its serial number, username and generated password. Firmware 2.7 and newer blocks third-party Bluetooth pairing, so read them from the official Halo Chlor Go app (the README explains how). They are checked against the cloud before you continue.",
+        "description": "Enter the controller's cloud credentials: its serial number, username and generated password. Firmware 2.7 and newer blocks third-party Bluetooth pairing, so read them from the official Halo Chlor Go app (the README explains how). They are checked by logging in to the cloud, which the chlorinator allows only one app to do at a time, so close the Halo Chlor Go app first.",
         "data": {
           "serial_number": "Serial Number",
           "username": "Username",
@@ -17,14 +17,26 @@
           "device_name": "Device Name",
           "area_id": "Area"
         }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate AstralPool Halo Cloud",
+        "description": "The cloud no longer accepts the saved username and password for {name} (serial number {serial_number}). Read the current ones from the Halo Chlor Go app and enter them here.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Could not connect to the chlorinator. Check credentials and ensure the chlorinator is online.",
+      "invalid_auth": "The cloud rejected the username or password. Check the values you read from the app.",
+      "cannot_connect": "Could not reach the chlorinator. Check the serial number and that the chlorinator is online.",
+      "busy": "The chlorinator is in use by another app or integration. Close the Halo Chlor Go app and try again.",
+      "rate_limited": "The cloud is limiting connection attempts. Wait a few minutes and try again.",
       "device_name_required": "Device name is required."
     },
     "abort": {
-      "already_configured": "This chlorinator is already configured."
+      "already_configured": "This chlorinator is already configured.",
+      "reauth_successful": "Re-authentication was successful."
     }
   },
   "selector": {

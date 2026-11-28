@@ -31,8 +31,8 @@ class FakeClient:
     """Stands in for HaloWebSocketClient. Records what the integration asks of it."""
 
     instances: list[FakeClient] = []
-    availability: dict = {"type": "query"}
-    availability_error: Exception | None = None
+    # Errors every new client raises from connect(), one per attempt (copied into each instance).
+    default_connect_errors: list[Exception] = []
 
     def __init__(self, **kwargs):
         self.kwargs = kwargs
@@ -43,7 +43,7 @@ class FakeClient:
         self._quiet_reconnect = False
         self.connects = 0
         self.disconnects = 0
-        self.connect_errors: list[Exception] = []
+        self.connect_errors: list[Exception] = list(FakeClient.default_connect_errors)
         self.sent: list[tuple] = []
         self.raises: dict[str, Exception] = {}
         FakeClient.instances.append(self)
@@ -64,11 +64,6 @@ class FakeClient:
 
     async def request_data(self, *args, **kwargs):
         pass
-
-    async def query_availability(self):
-        if FakeClient.availability_error is not None:
-            raise FakeClient.availability_error
-        return FakeClient.availability
 
     def server_kick(self):
         """Simulate the cloud relay ending the session."""
@@ -94,8 +89,7 @@ class FakeClient:
 def fake_client():
     """Replace the network client at both places that import it."""
     FakeClient.instances = []
-    FakeClient.availability = {"type": "query"}
-    FakeClient.availability_error = None
+    FakeClient.default_connect_errors = []
     with (
         patch("custom_components.astralpool_halo_cloud.coordinator.HaloWebSocketClient", FakeClient),
         patch("custom_components.astralpool_halo_cloud.config_flow.HaloWebSocketClient", FakeClient),
@@ -111,6 +105,13 @@ def notifications():
         patch.object(coordinator_module.persistent_notification, "async_dismiss", MagicMock()),
     ):
         yield create
+
+
+@pytest.fixture
+def reauth():
+    """Stand in for ConfigEntry.async_start_reauth, so coordinator tests do not start real flows."""
+    with patch("homeassistant.config_entries.ConfigEntry.async_start_reauth") as start:
+        yield start
 
 
 @pytest.fixture

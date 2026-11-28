@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Re-authentication.** When the cloud rejects the stored credentials, the integration asks Home Assistant to start a re-authentication flow (once), which prompts for a new username and password, checks them by logging in, and reloads the entry. Until then it stops connecting: it used to retry every 15 minutes with the same rejected credentials, indefinitely.
 - On-demand connection mode (Configure → Connection mode). The integration connects to the cloud only to send a command or run a scheduled refresh, then releases the chlorinator after a configurable idle time, so the vendor app is no longer locked out. New options: idle disconnect time and refresh interval; the pause length is now editable too. A new **Stay Connected** switch flips between persistent and on-demand at runtime without reloading; the choice is remembered across restarts. Persistent mode remains the default and is unchanged.
 - Manual credential entry is offered on the first config-flow screen, for firmware 2.7+ where BLE onboarding is blocked, with README steps for extracting the credentials from the official Android app. Based on davidbell81's work in #2.
 - Manifest `categories` set to `water.pools_spas`, which clears the HACS validation warning and lists the integration under Pools and spas.
@@ -23,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Setup now checks the username and password.** The config flow only asked the cloud whether the serial number was online, which never sends the credentials, so any username and password was accepted and a wrong one only showed up as a warning in the log afterwards. It now logs in, then disconnects so the single cloud session is released, and reports `invalid_auth`, `busy`, `rate_limited` or `cannot_connect` on the form. A serial number that is already configured is refused before any login, and the form keeps what you typed so one wrong field does not mean retyping a 64-character password.
 - The cloud connection manager is now a Home Assistant background task. It is an endless loop but was started as an ordinary task, which Home Assistant waits for at its startup and shutdown stages and in `async_block_till_done`, so it could stall them. Found by the new tests.
 - The README's entity count is corrected to the real 162 (86 sensors, not 88).
 - The manifest requirement is now `websockets>=15.0.1` (was `>=12.0`). The client calls `websockets.connect(additional_headers=...)`, which only exists from websockets 14, and Home Assistant 2026.7 itself requires 15.0.1, so no supported install was affected.

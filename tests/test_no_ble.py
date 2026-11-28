@@ -53,4 +53,4 @@ def test_strings_have_no_ble_steps(name):
     config = json.loads((INTEGRATION / name).read_text())["config"]
     assert not [step for step in config["step"] if step.startswith(("ble_", "wait_for_pairing", "pairing_"))]
     assert "progress" not in config
-    assert set(config["step"]) == {"user", "device_details"}
+    assert set(config["step"]) == {"user", "device_details", "reauth_confirm"}

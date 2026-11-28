@@ -1,0 +1,27 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  // Renovate itself waits for the Validate workflow to pass before it merges,
+  // because main has no branch protection with required status checks. With
+  // platformAutomerge on, GitHub would be asked to merge straight away. Switch
+  // this to true if you add required checks to main.
+  "platformAutomerge": false,
+  "automergeStrategy": "rebase",
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
+      "groupName": "non-major dependencies",
+      "automerge": true
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "groupName": "major dependencies"
+    }
+  ]
+  // Not managed by Renovate, on purpose:
+  //  - manifest.json "requirements": a lower bound for users (websockets>=12.0),
+  //    not a pin to keep current.
+  //  - hacs.json "homeassistant": the minimum supported Home Assistant version.
+  //  - actions pinned to a branch (home-assistant/actions/hassfest@master,
+  //    hacs/action@main) follow upstream's recommended usage.
+}

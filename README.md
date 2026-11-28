@@ -578,6 +578,16 @@ python -m pytest
 
 The Validate workflow runs the same tests, a compile check, `hassfest` and the HACS validator on every pull request.
 
+### Dependency updates
+
+[Renovate](https://docs.renovatebot.com/) keeps the GitHub Actions and the pinned test dependencies current. The `Renovate` workflow runs weekly (Thursday, 12:00 Melbourne time) and on demand, and is configured by `.github/renovate.jsonc`:
+
+- Minor, patch and digest updates are grouped into one pull request and merged automatically once the Validate workflow passes.
+- Major updates are grouped into a separate pull request and are never merged automatically.
+- The `requirements` in `manifest.json` (a lower bound for users), the minimum Home Assistant version in `hacs.json`, and the actions that follow a branch (`hassfest@master`, `hacs/action@main`) are deliberately left alone.
+
+The workflow needs a repository secret named `RENOVATE_TOKEN`. The built-in `GITHUB_TOKEN` cannot be used, because it cannot trigger workflows or edit files under `.github/workflows`. Create a fine-grained personal access token limited to this repository, with read and write access to Contents, Issues, Pull requests and Workflows (and read access to Commit statuses and Metadata), and save it under **Settings → Secrets and variables → Actions**. Without it the workflow fails at the Renovate step and nothing else is affected.
+
 ## Acknowledgements
 
 This project builds on the open-source Halo BLE ecosystem, especially the parser concepts and terminology established by earlier `pychlorinator` and Home Assistant BLE integration work. That prior work made the cloud packet mapping much easier to validate.

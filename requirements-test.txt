@@ -1,3 +1,6 @@
 # Dependencies for the unit tests. Home Assistant itself is stubbed, see tests/conftest.py.
-pytest>=8
-websockets>=12.0
+# Pinned exactly so Renovate can update them; ranges are never changed.
+# websockets here is the version the tests run against. The integration's own
+# minimum is the lower bound in manifest.json.
+pytest==9.2.0
+websockets==17.4

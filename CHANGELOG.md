@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Manual credential entry is offered on the first config-flow screen, for firmware 2.7+ where BLE onboarding is blocked, with README steps for extracting the credentials from the official Android app. Based on davidbell81's work in #2.
 - Manifest `categories` set to `water.pools_spas`, which clears the HACS validation warning and lists the integration under Pools and spas.
 - Unit tests (`tests/`, run with `python -m pytest`) and a `tests` job in the Validate workflow. Home Assistant is stubbed, so they cover the coordinator sessions, live mode switching, the acid tracker, payload parsing, manifest and strings consistency, and the README's links and entity IDs.
+- Renovate for GitHub Actions and the pinned test dependencies: a weekly `Renovate` workflow and `.github/renovate.jsonc`. Non-major updates are grouped and merged once CI passes; major updates are grouped and left for review. Needs a `RENOVATE_TOKEN` repository secret. Test dependencies in `requirements-test.txt` are now pinned exactly so Renovate can update them.
 
 ### Fixed
 

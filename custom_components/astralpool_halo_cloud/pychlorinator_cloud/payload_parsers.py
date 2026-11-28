@@ -116,18 +116,6 @@ ZONE_MODE_DECODE = {
     2: "On",
 }
 
-GPO_NAME_LABELS = {
-    0: "No Name",
-    1: "Other",
-    2: "Cleaning Pump",
-    3: "Heater Pump",
-    4: "Booster Pump",
-    5: "Waterfall Pump",
-    6: "Fountain Pump",
-    7: "Blower",
-    8: "Jets",
-}
-
 VALVE_NAME_LABELS = {
     0: "None",
     1: "Other Valve",  # vendor ValveName.Other label
@@ -594,39 +582,6 @@ def _parse_heater_state(data: bytes) -> dict[str, Any]:
     }
 
 
-def _parse_gpo_setup(data: bytes) -> dict[str, Any]:
-    """Parse GPO setup/name enum readback (cmd 0x0514)."""
-    if len(data) < 7:
-        return {"type": "gpo_setup", "raw": data.hex(), "error": "too short"}
-
-    device_type = data[0]
-    index = data[1]
-    gpo_slot_by_selector = {
-        (7, 0): 1,
-        (7, 1): 2,
-        (8, 0): 3,
-        (8, 1): 4,
-    }
-    gpo_slot = gpo_slot_by_selector.get((device_type, index))
-    if gpo_slot is None:
-        return {
-            "type": "gpo_setup",
-            "raw": data.hex(),
-            "error": f"unknown gpo selector ({device_type}, {index})",
-        }
-
-    name_enum = data[4]
-    return {
-        "type": "gpo_setup",
-        "gpo_slot": gpo_slot,
-        "enabled": bool(data[2]),
-        "name_enum": name_enum,
-        "name_label": GPO_NAME_LABELS.get(name_enum, f"Unknown({name_enum})"),
-        "use_timers": bool(data[6]),
-        "is_custom_name": name_enum == 1,
-    }
-
-
 def _parse_valve_setup(data: bytes) -> dict[str, Any]:
     """Parse valve setup/name enum readback (cmd 0x0516)."""
     if len(data) < 4:
@@ -689,35 +644,6 @@ def _parse_light_zone_custom_name_chunk(data: bytes) -> dict[str, Any]:
     }
 
 
-_GPO_SLOT_BY_SELECTOR = {(7, 0): 1, (7, 1): 2, (8, 0): 3, (8, 1): 4}
-
-
-def _parse_gpo_custom_name_chunk(data: bytes) -> dict[str, Any]:
-    """Parse one chunk of a GPO custom-name response (cmd 0x0519).
-
-    GPOCustomNameStruct: [0]DeviceType [1]Index [2]MessageNumber [3]Length
-    [4:16]Fragment(12). Keyed to a GPO slot via the (DeviceType, Index) -> slot
-    map shared with GPO setup (0x0514).
-    """
-    if len(data) < 5:
-        return {"type": "gpo_custom_name_chunk", "raw": data.hex(), "error": "too short"}
-
-    gpo_slot = _GPO_SLOT_BY_SELECTOR.get((data[0], data[1]))
-    if gpo_slot is None:
-        return {
-            "type": "gpo_custom_name_chunk",
-            "raw": data.hex(),
-            "error": f"unknown gpo selector ({data[0]}, {data[1]})",
-        }
-    return {
-        "type": "gpo_custom_name_chunk",
-        "gpo_slot": gpo_slot,
-        "message_number": data[2],
-        "custom_name_length": data[3],
-        "fragment_bytes": bytes(data[4:16]) if len(data) >= 16 else bytes(data[4:]),
-    }
-
-
 def _parse_relay_custom_name_chunk(data: bytes) -> dict[str, Any]:
     """Parse one chunk of a relay custom-name response (cmd 0x051a).
 
@@ -735,10 +661,6 @@ def _parse_relay_custom_name_chunk(data: bytes) -> dict[str, Any]:
         "fragment_bytes": bytes(data[3:16]) if len(data) >= 16 else bytes(data[3:]),
     }
 
-
-# GPO/equipment live-mode read enum (EquipmentModeCharacteristic, NOT the
-# 0x01F4 write enum). 255/0xFF = NotEnabled (outlet not fitted) -> None.
-GPO_MODE_LABELS = {0: "Off", 1: "Auto", 2: "On"}
 
 SOLAR_MODE_LABELS = {0: "Off", 1: "Auto", 2: "On"}  # -1 = NotAssigned -> None
 SOLAR_MESSAGE_LABELS = {
@@ -778,40 +700,6 @@ def _parse_solar_state(data: bytes) -> dict[str, Any]:
         "solar_pump_on": bool(flag & 0x01),
         "solar_flush_active": bool(flag & 0x02),
         "solar_message": SOLAR_MESSAGE_LABELS.get(data[13], f"Unknown({data[13]})"),
-    }
-
-
-def _parse_equipment_mode(data: bytes) -> dict[str, Any]:
-    """Parse EquipmentModeCharacteristic (cmd 0x00C9 / BLE 201).
-
-    Live Off/Auto/On mode for each GPO outlet (incl. Pool Blade = GPO3 and
-    Water Jets = GPO4), valves and relays, plus the physical relay-on and
-    auto-asserting bitfields. Decompiled from BusinessObjects
-    `ExtractEquipmentConfig` (16-byte Pack=1 struct):
-      [0] EquipmentEnabled  [1] FilterPumpMode
-      [2] GPO1 [3] GPO2 [4] GPO3(Blade) [5] GPO4(Jets)
-      [6..9] Valve1..4  [10..11] Relay1..2
-      [12..13] StateBitfield (u16)  [14..15] AutoEnabledBitfield (u16)
-    Mode byte: 0=Off, 1=Auto, 2=On, 255=NotEnabled.
-    """
-    if len(data) < 16:
-        return {"type": "equipment_mode", "raw": data.hex(), "error": "too short"}
-
-    def mode(byte: int) -> str | None:
-        return GPO_MODE_LABELS.get(byte)  # None for NotEnabled (255) / unknown
-
-    return {
-        "type": "equipment_mode",
-        "equipment_enabled": bool(data[0]),
-        "filter_pump_mode": mode(data[1]),
-        "gpo1_mode": mode(data[2]),
-        "gpo2_mode": mode(data[3]),
-        "blade_mode": mode(data[4]),  # GPO3 / Outlet3
-        "jets_mode": mode(data[5]),  # GPO4 / Outlet4
-        "valve_modes": [mode(data[6 + i]) for i in range(4)],
-        "relay_modes": [mode(data[10]), mode(data[11])],
-        "state_bitfield": data[12] | (data[13] << 8),
-        "auto_bitfield": data[14] | (data[15] << 8),
     }
 
 
@@ -899,8 +787,6 @@ def parse_data_payload(raw: bytes) -> dict[str, Any]:
             if action_code in MANUAL_SPEED_ACTIONS:
                 result["pump_speed_code"] = action_code
                 result["pump_speed"] = action
-    elif cmd_id == 0x00C9:
-        result.update(_parse_equipment_mode(data))
     elif cmd_id == 0x04B2:
         result.update(_parse_solar_state(data))
     elif cmd_id == 0x00CA:
@@ -937,16 +823,12 @@ def parse_data_payload(raw: bytes) -> dict[str, Any]:
         result.update(_parse_controller_date(data))
     elif cmd_id == 0x044E:
         result.update(_parse_heater_state(data))
-    elif cmd_id == 0x0514:
-        result.update(_parse_gpo_setup(data))
     elif cmd_id == 0x0516:
         result.update(_parse_valve_setup(data))
     elif cmd_id == VALVE_CUSTOM_NAME_CMD_ID:
         result.update(_parse_valve_custom_name_chunk(data))
     elif cmd_id == 0x012F:
         result.update(_parse_light_zone_custom_name_chunk(data))
-    elif cmd_id == 0x0519:
-        result.update(_parse_gpo_custom_name_chunk(data))
     elif cmd_id == 0x051A:
         result.update(_parse_relay_custom_name_chunk(data))
     elif cmd_id == 0x0019:

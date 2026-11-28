@@ -207,8 +207,6 @@ class ChlorinatorLiveData:
     zone2_is_multicolour: bool | None = None
     zone3_is_multicolour: bool | None = None
     zone4_is_multicolour: bool | None = None
-    blade_mode: str | None = None  # Off, Auto, On
-    jets_mode: str | None = None  # Off, Auto, On
     # Solar (cmd 0x04B2 SolarStateCharacteristic; accessory-dependent)
     solar_roof_temp_c: float | None = None
     solar_water_temp_c: float | None = None
@@ -254,19 +252,14 @@ class ChlorinatorLiveData:
             return self.timer_configs_summer
         return self.timer_configs_winter
 
-    # Equipment names (cmd 0x0514 GPO setup / 0x0516 valve setup)
-    gpo_names: dict[int, str] = field(default_factory=dict)
-    gpo_enabled: dict[int, bool] = field(default_factory=dict)
-    gpo_use_timers: dict[int, bool] = field(default_factory=dict)
-    gpo_is_custom_name: dict[int, bool] = field(default_factory=dict)
+    # Equipment names (cmd 0x0516 valve setup)
     valve_names: dict[int, str] = field(default_factory=dict)
     valve_enabled: dict[int, bool] = field(default_factory=dict)
     valve_use_timers: dict[int, bool] = field(default_factory=dict)
     valve_is_custom_name: dict[int, bool] = field(default_factory=dict)
     valve_custom_names: dict[int, str] = field(default_factory=dict)
-    # User-assigned custom names: GPO (cmd 0x0519, slot 1-4), relay (0x051A,
-    # index 0-1), lighting zone (0x012F, zone 0-3).
-    gpo_custom_names: dict[int, str] = field(default_factory=dict)
+    # User-assigned custom names: relay (0x051A, index 0-1), lighting zone
+    # (0x012F, zone 0-3).
     relay_custom_names: dict[int, str] = field(default_factory=dict)
     light_zone_names: dict[int, str] = field(default_factory=dict)
 
@@ -294,14 +287,12 @@ LIGHT_STATE_CMD_ID = 0x012C
 LIGHT_CAPABILITIES_CMD_ID = 0x012D
 TEMPERATURE_CMD_ID = 0x0009
 HEATER_STATE_CMD_ID = 0x044E
-EQUIPMENT_MODE_CMD_ID = 0x00C9  # live GPO/Blade/Jets/valve/relay Off/Auto/On
 SOLAR_STATE_CMD_ID = 0x04B2  # live solar roof/water/solar temps, pump, mode
 EQUIPMENT_PARAMETER_CMD_ID = 0x00CA
 TIMER_CAPABILITIES_CMD_ID = 0x0190
 TIMER_SETUP_CMD_ID = 0x0191
 TIMER_STATE_CMD_ID = 0x0192
 TIMER_CONFIG_CMD_ID = 0x0193
-GPO_SETUP_CMD_ID = 0x0514
 VALVE_SETUP_CMD_ID = 0x0516
 CUSTOM_NAMES_VOMIT_CMD_ID = 0x001B
 VALVE_CUSTOM_NAME_CMD_ID = 0x051B
@@ -325,7 +316,6 @@ MANDATORY_REFRESH_CMD_IDS = (
     SETTINGS_CMD_ID,  # 0x0064 — cell model, pump config, dosing capable
     CAPABILITIES_CMD_ID,  # 0x0069 — control types, bounds, capabilities
     MAINTENANCE_STATE_CMD_ID,  # 0x006A — acid dosing hold state
-    EQUIPMENT_MODE_CMD_ID,  # 0x00C9 — live GPO/Blade/Jets/valve/relay modes
     EQUIPMENT_PARAMETER_CMD_ID,  # 0x00CA — live timer pump speed
     TIMER_STATE_CMD_ID,  # 0x0192 — timer profile index
     HEATER_STATE_CMD_ID,  # 0x044E — heater temperature, mode, error
@@ -338,7 +328,6 @@ QUIET_RECONNECT_OPTIONAL_CMD_IDS = (
     STATISTICS_B_CMD_ID,  # 0x025A — power-board runtime
     MEASUREMENTS_CMD_ID,  # 0x0259 — cell/statistics counters
     TEMPERATURE_CMD_ID,  # 0x0009 — board/water temperature
-    GPO_SETUP_CMD_ID,  # 0x0514 — GPO outlet setup + built-in name enum
     VALVE_SETUP_CMD_ID,  # 0x0516 — valve setup + built-in name enum
 )
 
@@ -365,11 +354,7 @@ VENDOR_LIGHT_ACTIONS = {
     "Off": 3,
     "On": 4,
 }
-ACTION_MODES = {1: "Off", 2: "Auto", 3: "On"}
-
-BLADE_TARGET_ID = 6
-JETS_TARGET_ID = 7
-EQUIPMENT_SETUP_CMD_IDS = {GPO_SETUP_CMD_ID, VALVE_SETUP_CMD_ID}
+EQUIPMENT_SETUP_CMD_IDS = {VALVE_SETUP_CMD_ID}
 RECEIVE_WATCHDOG_INTERVAL_SECONDS = 2.0
 # The relay can legitimately pause inbound frames for 10-15s during noisy Wi-Fi
 # / controller handover windows while still accepting our outbound keepalive +
@@ -470,7 +455,6 @@ class HaloWebSocketClient:
         self._last_timer_config_refresh: datetime.datetime | None = None
         self._valve_custom_name_buffer: dict[int, dict[Any, Any]] = {}
         self._light_zone_name_buffer: dict[int, dict[Any, Any]] = {}
-        self._gpo_custom_name_buffer: dict[int, dict[Any, Any]] = {}
         self._relay_custom_name_buffer: dict[int, dict[Any, Any]] = {}
         self.on_data: Callable[[dict[str, Any]], None] | None = None
         self.on_disconnect: Callable[[], None] | None = None
@@ -727,8 +711,6 @@ class HaloWebSocketClient:
             cmd_ids.append(MEASUREMENTS_CMD_ID)
         if self.data.board_temperature_c is None or self.data.water_temperature_c is None:
             cmd_ids.append(TEMPERATURE_CMD_ID)
-        if len(self.data.gpo_names) < 4:
-            cmd_ids.append(GPO_SETUP_CMD_ID)
         if len(self.data.valve_names) < 4:
             cmd_ids.append(VALVE_SETUP_CMD_ID)
         return cmd_ids
@@ -1048,11 +1030,7 @@ class HaloWebSocketClient:
         )
 
     async def request_equipment_setup(self) -> None:
-        """Request all GPO + valve setup records (names, enabled flags, timer use)."""
-        for device_type, index in [(7, 0), (7, 1), (8, 0), (8, 1)]:
-            await self._send_selector_read(GPO_SETUP_CMD_ID, device_type, index)
-            await _sleep_briefly(0.3)
-
+        """Request all valve setup records (names, enabled flags, timer use)."""
         for index in range(4):
             await self._send_selector_read(VALVE_SETUP_CMD_ID, index, 0)
             await _sleep_briefly(0.3)
@@ -1103,11 +1081,7 @@ class HaloWebSocketClient:
         if slot_index == 2:
             return "Heater"
         if 3 <= slot_index <= 6:
-            gpo_slot = slot_index - 2
-            custom_name = self.data.gpo_custom_names.get(gpo_slot)
-            if self.data.gpo_is_custom_name.get(gpo_slot) and custom_name:
-                return custom_name
-            return self.data.gpo_names.get(gpo_slot, f"GPO{gpo_slot}")
+            return f"Outlet{slot_index - 2}"
         if 7 <= slot_index <= 10:
             valve_slot = slot_index - 6
             custom_name = self.data.valve_custom_names.get(valve_slot - 1)
@@ -1264,23 +1238,6 @@ class HaloWebSocketClient:
         if not 0 <= zone <= 3:
             raise ValueError(f"Invalid light zone: {zone}")
         await self._send_padded_write(LIGHT_CMD_ID, bytes([6, zone]))
-
-    async def set_equipment_mode(self, target_id: int, mode: str) -> None:
-        """Set a generic equipment target using the 0x01F4 action path."""
-        action = {value: key for key, value in ACTION_MODES.items()}.get(mode)
-        if action is None:
-            raise ValueError(f"Invalid equipment mode: {mode}")
-        await self.send_action(action, bytes([target_id]))
-        if target_id == BLADE_TARGET_ID:
-            self.data.blade_mode = mode
-        elif target_id == JETS_TARGET_ID:
-            self.data.jets_mode = mode
-
-    async def set_blade_mode(self, mode: str) -> None:
-        await self.set_equipment_mode(BLADE_TARGET_ID, mode)
-
-    async def set_jets_mode(self, mode: str) -> None:
-        await self.set_equipment_mode(JETS_TARGET_ID, mode)
 
     async def sync_controller_clock(self, when: datetime.datetime | None = None) -> None:
         """Sync the controller date and time using the app-confirmed writes."""
@@ -1615,7 +1572,7 @@ class HaloWebSocketClient:
         if parsed.get("error") is not None:
             # Truncated / malformed frame: the raw payload is recorded above, but
             # do NOT feed a short frame into the model. Several branches index
-            # required keys (e.g. gpo_setup -> parsed["gpo_slot"]) and would
+            # required keys (e.g. valve_setup -> parsed["valve_slot"]) and would
             # KeyError, killing the receive loop — and thus the whole session —
             # on a single bad frame from the relay.
             return
@@ -1798,12 +1755,6 @@ class HaloWebSocketClient:
             self.data.timer_pump_speed = parsed.get("timer_pump_speed")
             self.data.timer_pump_speed_code = parsed.get("timer_pump_speed_code")
             self._recompute_current_operating_speed()
-        elif parsed.get("type") == "gpo_setup":
-            slot = parsed["gpo_slot"]
-            self.data.gpo_names[slot] = parsed["name_label"]
-            self.data.gpo_enabled[slot] = parsed["enabled"]
-            self.data.gpo_use_timers[slot] = parsed["use_timers"]
-            self.data.gpo_is_custom_name[slot] = parsed["is_custom_name"]
         elif parsed.get("type") == "valve_setup":
             slot = parsed["valve_slot"]
             self.data.valve_names[slot] = parsed["name_label"]
@@ -1830,15 +1781,6 @@ class HaloWebSocketClient:
                 name = self._assemble_light_zone_name(zone_index)
                 if name:
                     self.data.light_zone_names[zone_index] = name
-        elif parsed.get("type") == "gpo_custom_name_chunk":
-            if "error" not in parsed:
-                gpo_slot = parsed["gpo_slot"]
-                buf = self._gpo_custom_name_buffer.setdefault(gpo_slot, {})
-                buf[parsed["message_number"]] = parsed["fragment_bytes"]
-                buf["length"] = parsed["custom_name_length"]
-                name = _assemble_custom_name(self._gpo_custom_name_buffer.get(gpo_slot))
-                if name:
-                    self.data.gpo_custom_names[gpo_slot] = name
         elif parsed.get("type") == "relay_custom_name_chunk":
             if "error" not in parsed:
                 relay_index = parsed["relay_index"]
@@ -1893,12 +1835,6 @@ class HaloWebSocketClient:
             self.data.pool_volume_l = parsed.get("pool_volume")
             self.data.pool_left_filter_l = parsed.get("pool_left_filter")
             self.data.spa_enabled = parsed.get("spa_enabled")
-        elif parsed.get("type") == "equipment_mode":
-            # Live GPO Off/Auto/On readback — populates Blade (GPO3) / Jets
-            # (GPO4) modes from the controller (was previously write-only
-            # optimistic). None = NotEnabled -> entity unavailable.
-            self.data.blade_mode = parsed.get("blade_mode")
-            self.data.jets_mode = parsed.get("jets_mode")
         elif parsed.get("type") == "solar_state":
             self.data.solar_roof_temp_c = parsed.get("solar_roof_temp_c")
             self.data.solar_water_temp_c = parsed.get("solar_water_temp_c")

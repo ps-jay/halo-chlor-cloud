@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Unit tests (`tests/`, run with `python -m pytest`) and a `tests` job in the Validate workflow. Home Assistant is stubbed, so they cover the coordinator sessions, live mode switching, the acid tracker, payload parsing, manifest and strings consistency, and the README's links and entity IDs.
 - Renovate for GitHub Actions and the pinned test dependencies: a weekly `Renovate` workflow and `.github/renovate.jsonc`. Non-major updates are grouped and merged once CI passes; major updates are grouped and left for review. Needs a `RENOVATE_TOKEN` repository secret. Test dependencies in `requirements-test.txt` are now pinned exactly so Renovate can update them.
 - A `lint` job in the Validate workflow running `yamllint --strict` (default rules) and `actionlint`, with the linters pinned in `requirements-lint.txt`. `services.yaml` now starts with `---` and its one long line is folded, so it passes; the parsed content is unchanged.
+- Ruff for linting and formatting (`pyproject.toml`: Python 3.14, line length 140, an explicit rule set), run by the `lint` job. The code is reformatted and the safe lint fixes applied, with no behaviour change: the syntax tree of every reformatted file is identical. The BLE files are excluded until BLE support is removed. `.git-blame-ignore-revs` hides the mechanical commits from `git blame`.
 
 ### Fixed
 

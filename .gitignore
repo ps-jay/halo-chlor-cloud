@@ -36,6 +36,9 @@ Thumbs.db
 # Local development secrets (never tracked)
 custom_components/astralpool_halo_cloud/pychlorinator_cloud/_local_secrets.py
 
+# uv creates these when run in a directory with a pyproject.toml
+uv.lock
+
 # Test and lint caches
 .pytest_cache/
 .ruff_cache/

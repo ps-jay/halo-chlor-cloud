@@ -578,13 +578,17 @@ python -m pytest
 
 The Validate workflow runs the same tests, a lint job, a compile check, `hassfest` and the HACS validator on every pull request.
 
-The lint job runs `yamllint --strict` with the default rules (every YAML file starts with `---`) and `actionlint` on the workflows. To run it locally:
+The lint job runs `yamllint --strict` with the default rules (every YAML file starts with `---`), `actionlint` on the workflows, and `ruff` for Python: `ruff check` for linting and `ruff format` for formatting, at a line length of 140. The rules are chosen explicitly in `pyproject.toml`. To run it locally:
 
 ```bash
 python -m pip install -r requirements-lint.txt
 yamllint --strict .
 actionlint
+ruff check .
+ruff format --check --diff .   # drop --check --diff to apply the formatting
 ```
+
+The BLE files (`pairing.py`, `ble_advertisement.py` and `config_flow.py`) are excluded from ruff for now, and the exclusion goes away when BLE support is removed. The formatting commits are listed in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs` to have `git blame` skip them.
 
 ### Dependency updates
 

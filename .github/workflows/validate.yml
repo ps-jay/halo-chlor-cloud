@@ -56,6 +56,12 @@ jobs:
       - name: Lint workflows
         run: actionlint
 
+      - name: Lint Python
+        run: ruff check --output-format=github .
+
+      - name: Check Python formatting
+        run: ruff format --check --diff .
+
   tests:
     runs-on: ubuntu-latest
     steps:

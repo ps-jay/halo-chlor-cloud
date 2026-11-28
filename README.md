@@ -41,7 +41,7 @@ This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.co
 - **Setup by entering the cloud credentials**, with **BLE onboarding removed**. Firmware `2.7`+ blocks third-party BLE pairing, so that path could never complete (based on [@davidbell81](https://github.com/davidbell81)'s work).
 - **On-demand connection mode** and a **Stay Connected** switch, so Home Assistant does not hold the single cloud session permanently. See [On-demand connection](#on-demand-connection).
 - **Acid dosing in millilitres** for firmware 2.7 (from [upstream PR #5](https://github.com/robmarkoski/pychlorinator-cloud/pull/5) by trevvv123), with support for older firmware removed.
-- A minimum of Home Assistant `2026.7.1` and Python `3.14.2`, and unit tests that run in CI.
+- A minimum of Home Assistant `2026.11.0` and Python `3.14.2`, and tests that run against real Home Assistant in CI.
 
 ## Current Status
 
@@ -388,7 +388,7 @@ Caveats:
 
 ### Prerequisites
 
-- Home Assistant Core `2026.7.1` or newer (the version `hacs.json` declares). Home Assistant 2026.7 itself requires Python 3.14.2 or newer.
+- Home Assistant Core `2026.11.0` or newer (the version `hacs.json` declares). Home Assistant 2026.11 itself requires Python 3.14.2 or newer.
 - HACS installed.
 - A Halo controller running **firmware `2.7` or newer**, already registered and working in the official AstralPool app.
 - Its cloud credentials (serial number, username and password). No Bluetooth adapter is needed.

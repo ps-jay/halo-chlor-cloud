@@ -179,6 +179,10 @@ OBSOLETE_ENTITY_KEY_SUFFIXES: tuple[str, ...] = (
     "_unknown_counter_a",  # 0x0259 correction (removed)
     "_blade_mode_select",  # jets and blades removed
     "_jets_mode_select",
+    "_gpo1_name",  # GPO support removed
+    "_gpo2_name",
+    "_gpo3_name",
+    "_gpo4_name",
     "_heat_demand_schedule",  # heat demand removed
     "_heat_demand_enabled",
     "_heat_demand_window_enabled",

@@ -29,7 +29,7 @@
 
 AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes 138 Home Assistant entities (79 sensors, 46 binary sensors, 4 selects, 2 numbers, 6 buttons, 1 switch), two `astralpool_halo_cloud.*` service calls, and a bundled Lovelace card for viewing the timer schedule.
+The integration exposes 134 Home Assistant entities (75 sensors, 46 binary sensors, 4 selects, 2 numbers, 6 buttons, 1 switch), two `astralpool_halo_cloud.*` service calls, and a bundled Lovelace card for viewing the timer schedule.
 
 > [!NOTE]
 > In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.
@@ -56,7 +56,7 @@ This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.co
 | Pump speed write | Implemented, experimental | Manual `Low` / `Medium` / `High` writes exist. They force manual/on behavior and can still revert unexpectedly. |
 | Light writes | Implemented, hardware dependent | Light mode, plus colour and effect through the light services. Only useful if your controller has a light. |
 | Light colour / effect | Implemented, hardware dependent | `set_light_colour` / `synchronise_light_colour` services drive per-zone colour/effect, mapped per light model. Only applies to colour-capable light models. |
-| Custom equipment names | Implemented | Built-in valve/GPO labels resolve to user-configured custom names where the controller emits them. Falls back to enum labels gracefully. |
+| Custom equipment names | Implemented | Built-in valve labels resolve to user-configured custom names where the controller emits them. Falls back to enum labels gracefully. |
 | Last-known value persistence | Implemented | Most live values restore from the previous HA session on restart. Live-only values (heater setpoint, chemistry watermarks, timer pump speed) stay Unknown until first refresh by design. |
 | Error code labels | Decoded from vendor app | 77 codes across Hardware / Sensor / Pump / Heater / Chemistry / Lighting / Solar / Cell / Flow / Acid / Firmware categories. Each carries severity (Information / Warning / Fault), category, reason, and recommended action. |
 | Timer/schedule reads | Implemented, diagnostic | Schedule metadata and slot readback exist. |
@@ -144,7 +144,7 @@ These are intended for advanced troubleshooting (see the pre-release note above 
 | Time drift | `time_drift`, `time_drift_threshold` |
 | Timers | `equipment_timer_summary`, `equipment_timer_slots`, `equipment_timer_active_slots`, `active_timer_slot` |
 | Valves | `valve_0_active`, `valve_1_active` |
-| Equipment names | `gpo1_name` to `gpo4_name`, `valve1_name` to `valve4_name` (each with `is_custom_name` attribute) |
+| Equipment names | `valve1_name` to `valve4_name` (each with `is_custom_name` attribute) |
 | Controller notices | `controller_notice_active`, `controller_fault_active` (`error_message` carries `severity`, `category`, `reason`, `recommended_action`, `raw_code` attributes) |
 
 ### Refresh
@@ -428,7 +428,7 @@ The Python package contains lower-level local/LAN DTLS client code that can deri
 No promises and no timeline. These are the main known gaps:
 
 - Entity relevance smarts. Hide acid entities when the controller has no dosing hardware (`dosing_capable`), disable manual pump/mode controls while AI mode is active, and hide unconnected equipment (unenabled valves/GPOs) from the schedule view.
-- Discover real equipment during setup. Generate named entities for the valves/GPOs/relays that are actually connected (using the controller's custom names) and support assigning them to rooms/areas.
+- Discover real equipment during setup. Generate named entities for the valves/relays that are actually connected (using the controller's custom names) and support assigning them to rooms/areas.
 - FlexSettings (`0x006B`). The controller sends salt/mineral mode, a mineral-replace reminder date, and — on this firmware — an acid pump flow rate and daily acid dose limit (as float fields). Decoding the newer float layout is pending deeper firmware analysis.
 - Event/fault log (`0x025B`) as a "recent alerts" sensor.
 - Heater cooldown countdown sensor (`0x0450`), solar config/control (`0x04B1`), and other unextracted characteristics (equipment config v2, device profile, firmware update entity).

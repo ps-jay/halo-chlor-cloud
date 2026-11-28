@@ -116,18 +116,6 @@ ZONE_MODE_DECODE = {
     2: "On",
 }
 
-GPO_NAME_LABELS = {
-    0: "No Name",
-    1: "Other",
-    2: "Cleaning Pump",
-    3: "Heater Pump",
-    4: "Booster Pump",
-    5: "Waterfall Pump",
-    6: "Fountain Pump",
-    7: "Blower",
-    8: "Jets",
-}
-
 VALVE_NAME_LABELS = {
     0: "None",
     1: "Other Valve",  # vendor ValveName.Other label
@@ -594,39 +582,6 @@ def _parse_heater_state(data: bytes) -> dict[str, Any]:
     }
 
 
-def _parse_gpo_setup(data: bytes) -> dict[str, Any]:
-    """Parse GPO setup/name enum readback (cmd 0x0514)."""
-    if len(data) < 7:
-        return {"type": "gpo_setup", "raw": data.hex(), "error": "too short"}
-
-    device_type = data[0]
-    index = data[1]
-    gpo_slot_by_selector = {
-        (7, 0): 1,
-        (7, 1): 2,
-        (8, 0): 3,
-        (8, 1): 4,
-    }
-    gpo_slot = gpo_slot_by_selector.get((device_type, index))
-    if gpo_slot is None:
-        return {
-            "type": "gpo_setup",
-            "raw": data.hex(),
-            "error": f"unknown gpo selector ({device_type}, {index})",
-        }
-
-    name_enum = data[4]
-    return {
-        "type": "gpo_setup",
-        "gpo_slot": gpo_slot,
-        "enabled": bool(data[2]),
-        "name_enum": name_enum,
-        "name_label": GPO_NAME_LABELS.get(name_enum, f"Unknown({name_enum})"),
-        "use_timers": bool(data[6]),
-        "is_custom_name": name_enum == 1,
-    }
-
-
 def _parse_valve_setup(data: bytes) -> dict[str, Any]:
     """Parse valve setup/name enum readback (cmd 0x0516)."""
     if len(data) < 4:
@@ -686,35 +641,6 @@ def _parse_light_zone_custom_name_chunk(data: bytes) -> dict[str, Any]:
         "message_number": data[1],
         "custom_name_length": data[2],
         "fragment_bytes": bytes(data[3:16]) if len(data) >= 16 else bytes(data[3:]),
-    }
-
-
-_GPO_SLOT_BY_SELECTOR = {(7, 0): 1, (7, 1): 2, (8, 0): 3, (8, 1): 4}
-
-
-def _parse_gpo_custom_name_chunk(data: bytes) -> dict[str, Any]:
-    """Parse one chunk of a GPO custom-name response (cmd 0x0519).
-
-    GPOCustomNameStruct: [0]DeviceType [1]Index [2]MessageNumber [3]Length
-    [4:16]Fragment(12). Keyed to a GPO slot via the (DeviceType, Index) -> slot
-    map shared with GPO setup (0x0514).
-    """
-    if len(data) < 5:
-        return {"type": "gpo_custom_name_chunk", "raw": data.hex(), "error": "too short"}
-
-    gpo_slot = _GPO_SLOT_BY_SELECTOR.get((data[0], data[1]))
-    if gpo_slot is None:
-        return {
-            "type": "gpo_custom_name_chunk",
-            "raw": data.hex(),
-            "error": f"unknown gpo selector ({data[0]}, {data[1]})",
-        }
-    return {
-        "type": "gpo_custom_name_chunk",
-        "gpo_slot": gpo_slot,
-        "message_number": data[2],
-        "custom_name_length": data[3],
-        "fragment_bytes": bytes(data[4:16]) if len(data) >= 16 else bytes(data[4:]),
     }
 
 
@@ -897,16 +823,12 @@ def parse_data_payload(raw: bytes) -> dict[str, Any]:
         result.update(_parse_controller_date(data))
     elif cmd_id == 0x044E:
         result.update(_parse_heater_state(data))
-    elif cmd_id == 0x0514:
-        result.update(_parse_gpo_setup(data))
     elif cmd_id == 0x0516:
         result.update(_parse_valve_setup(data))
     elif cmd_id == VALVE_CUSTOM_NAME_CMD_ID:
         result.update(_parse_valve_custom_name_chunk(data))
     elif cmd_id == 0x012F:
         result.update(_parse_light_zone_custom_name_chunk(data))
-    elif cmd_id == 0x0519:
-        result.update(_parse_gpo_custom_name_chunk(data))
     elif cmd_id == 0x051A:
         result.update(_parse_relay_custom_name_chunk(data))
     elif cmd_id == 0x0019:

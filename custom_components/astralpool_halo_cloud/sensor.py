@@ -165,7 +165,7 @@ def _timer_summary_value(data: ChlorinatorLiveData) -> str | None:
 # Maps the vendor-equipment chip key (used in the bundled Lovelace schedule view and
 # the equipment timer slots) to (kind, slot_number). Used by the
 # timer-summary attributes to derive a presence + label per chip from the
-# live valve/gpo setup records the controller emits on 0x0514/0x0516.
+# live valve setup records the controller emits on 0x0516.
 # PoolSpa intentionally excluded from the chip catalog — it's a Pool/Spa
 # mode select (handled by the dedicated mode select entity), not a per-timer
 # toggleable equipment. The protocol still encodes it in the equipment
@@ -173,10 +173,6 @@ def _timer_summary_value(data: ChlorinatorLiveData) -> str | None:
 _TIMER_CHIP_KEYS: tuple[tuple[str, str, int | None], ...] = (
     ("FilterPump", "builtin", None),
     ("Heater", "builtin", None),
-    ("Outlet1", "gpo", 1),
-    ("Outlet2", "gpo", 2),
-    ("Outlet3", "gpo", 3),
-    ("Outlet4", "gpo", 4),
     ("Valve1", "valve", 1),
     ("Valve2", "valve", 2),
     ("Valve3", "valve", 3),
@@ -200,8 +196,9 @@ def _equipment_catalog(data: ChlorinatorLiveData) -> list[dict[str, object]]:
     """Return per-chip {key, label, present, kind} for the timer summary.
 
     Built-ins (FilterPump, Heater) are always present once any timer-
-    related data has been observed. GPOs and Valves are present iff
-    the controller's setup record marks them enabled. Relays are present
+    related data has been observed. Valves are present iff the controller's
+    setup record marks them enabled. Outlets are not listed: their names are
+    no longer read, so a slot shows them as OutletN. Relays are present
     iff the timer-master capability flag indicates relay support.
 
     PoolSpa is intentionally NOT in the chip catalog — it's a mode flag,
@@ -217,16 +214,7 @@ def _equipment_catalog(data: ChlorinatorLiveData) -> list[dict[str, object]]:
     for key, kind, slot in _TIMER_CHIP_KEYS:
         present = True
         label = _BUILTIN_DEFAULT_LABELS.get(key, key)
-        if kind == "gpo" and slot is not None:
-            # Strict: GPO is present only when the controller's setup record
-            # explicitly marks it enabled. A custom name alone is NOT enough
-            # — vendor setup wizards can leave a stale name on a disabled
-            # GPO. (A controller with 0 GPOs connected still reports names
-            # defaulting to "No Name", so a name-based fallback used to keep
-            # them all visible.)
-            present = bool(data.gpo_enabled.get(slot, False))
-            label = data.gpo_names.get(slot) or f"Outlet {slot}"
-        elif kind == "valve" and slot is not None:
+        if kind == "valve" and slot is not None:
             # Strict: valve is present only when the controller's setup
             # record marks it enabled. Custom-name presence alone is no
             # longer enough — a leftover custom-name slot for a removed
@@ -239,7 +227,7 @@ def _equipment_catalog(data: ChlorinatorLiveData) -> list[dict[str, object]]:
             else:
                 label = data.valve_names.get(slot) or f"Valve {slot}"
         elif kind == "relay" and slot is not None:
-            # Relays don't have GPO/valve-style setup records. The closest
+            # Relays don't have valve-style setup records. The closest
             # signal we have is the per-slot equipment_enable bitmap from
             # 0x0193 readbacks: TIMER_EQUIPMENT_FLAGS maps bit 0x0800 to
             # Relay1 and bit 0x1000 to Relay2 (see pychlorinator_cloud/
@@ -444,16 +432,11 @@ def _light_state_attributes(data: ChlorinatorLiveData) -> dict[str, object]:
     return attrs
 
 
-def _equipment_name_attributes(
-    kind: str,
-    slot: int,
-) -> Callable[[ChlorinatorLiveData], dict[str, object]]:
-    """Return custom-name diagnostic attributes for a GPO or valve slot."""
-    custom_field = "gpo_is_custom_name" if kind == "gpo" else "valve_is_custom_name"
+def _equipment_name_attributes(slot: int) -> Callable[[ChlorinatorLiveData], dict[str, object]]:
+    """Return custom-name diagnostic attributes for a valve slot."""
 
     def _attributes(data: ChlorinatorLiveData) -> dict[str, object]:
-        custom_names = getattr(data, custom_field)
-        return {"is_custom_name": custom_names.get(slot, False)}
+        return {"is_custom_name": data.valve_is_custom_name.get(slot, False)}
 
     return _attributes
 
@@ -467,23 +450,15 @@ def _valve_display_name(data: ChlorinatorLiveData, slot: int) -> str | None:
     return data.valve_names.get(slot)
 
 
-def _equipment_name_value(kind: str, slot: int) -> Callable[[ChlorinatorLiveData], str | None]:
-    """Return equipment-name sensor state for a GPO or valve slot."""
-    if kind == "valve":
-        return lambda data: _valve_display_name(data, slot)
-    return lambda data: data.gpo_names.get(slot)
-
-
-def _equipment_name_description(kind: str, slot: int) -> HaloSensorEntityDescription:
-    """Build a default-disabled diagnostic equipment-name sensor."""
-    name_prefix = "GPO" if kind == "gpo" else "Valve"
+def _equipment_name_description(slot: int) -> HaloSensorEntityDescription:
+    """Build a default-disabled diagnostic valve-name sensor."""
     return HaloSensorEntityDescription(
-        key=f"{kind}{slot}_name",
-        name=f"{name_prefix}{slot} Name",
+        key=f"valve{slot}_name",
+        name=f"Valve{slot} Name",
         icon="mdi:tag-outline",
         entity_category=EntityCategory.DIAGNOSTIC,
-        value_fn=_equipment_name_value(kind, slot),
-        attributes_fn=_equipment_name_attributes(kind, slot),
+        value_fn=lambda data: _valve_display_name(data, slot),
+        attributes_fn=_equipment_name_attributes(slot),
     )
 
 
@@ -1184,8 +1159,7 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         attributes_fn=_timer_summary_attributes,
         restore_on_startup=True,
     ),
-    *(_equipment_name_description("gpo", slot) for slot in range(1, 5)),
-    *(_equipment_name_description("valve", slot) for slot in range(1, 5)),
+    *(_equipment_name_description(slot) for slot in range(1, 5)),
 )
 
 

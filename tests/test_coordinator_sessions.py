@@ -93,7 +93,7 @@ async def test_rate_limit_fails_fast_without_retrying(make_coordinator):
     assert coordinator.client.connects == 1
 
 
-async def test_authentication_failure_fails_fast(make_coordinator):
+async def test_authentication_failure_fails_fast_and_asks_for_reauth(make_coordinator, reauth):
     coordinator = make_coordinator(ON_DEMAND)
     coordinator.client.connect_errors = [exceptions.SignallingAuthenticationError("no")]
 
@@ -101,6 +101,28 @@ async def test_authentication_failure_fails_fast(make_coordinator):
         async with coordinator.async_session():
             pass
     assert coordinator.client.connects == 1
+    reauth.assert_called_once_with(coordinator.hass)
+
+
+async def test_repeated_authentication_failures_ask_for_reauth_only_once(make_coordinator, reauth):
+    coordinator = make_coordinator(ON_DEMAND)
+    coordinator.client.connect_errors = [exceptions.SignallingAuthenticationError("no")] * 3
+
+    for _ in range(3):
+        with pytest.raises(HomeAssistantError):
+            async with coordinator.async_session():
+                pass
+    assert reauth.call_count == 1
+
+
+async def test_other_login_failures_do_not_ask_for_reauth(make_coordinator, reauth):
+    coordinator = make_coordinator(ON_DEMAND)
+    coordinator.client.connect_errors = [exceptions.SignallingBusyError("busy")] * 3
+
+    with pytest.raises(HomeAssistantError):
+        async with coordinator.async_session():
+            pass
+    assert not reauth.called, "a busy chlorinator is not a credentials problem"
 
 
 async def test_paused_blocks_sessions_until_resumed(make_coordinator):
@@ -142,6 +164,34 @@ async def test_poll_swallows_busy(make_coordinator):
 
 
 # --------------------------------------------------------------- persistent
+async def test_persistent_authentication_failure_stops_the_manager_and_asks_for_reauth(make_coordinator, reauth):
+    coordinator = make_coordinator({})
+    coordinator.client.connect_errors = [exceptions.SignallingAuthenticationError("no")] * 5
+    await coordinator._ensure_connection_task()
+    await asyncio.sleep(0.2)
+
+    assert coordinator.client.connects == 1, "retrying rejected credentials cannot succeed"
+    assert coordinator._connection_task.done()
+    reauth.assert_called_once_with(coordinator.hass)
+
+    # Restarting the manager (a refresh, say) tries once more but does not ask again.
+    await coordinator._ensure_connection_task()
+    await asyncio.sleep(0.2)
+    assert coordinator.client.connects == 2
+    assert reauth.call_count == 1
+
+
+async def test_persistent_busy_keeps_retrying_and_does_not_ask_for_reauth(make_coordinator, reauth):
+    coordinator = make_coordinator({})
+    coordinator.client.connect_errors = [exceptions.SignallingBusyError("busy")]
+    await coordinator._ensure_connection_task()
+    await asyncio.sleep(0.2)
+
+    assert coordinator.client.connects == 1
+    assert not coordinator._connection_task.done(), "the manager waits and retries"
+    assert not reauth.called
+
+
 async def test_persistent_mode_requires_a_live_session(make_coordinator):
     coordinator = make_coordinator({})
     with pytest.raises(HomeAssistantError):

@@ -71,6 +71,9 @@ def test_documented_entity_ids_exist():
         "Manual credential entry",
         "If you are on blocked firmware",
         "BLE adapter and Pair Mode",
+        # The setup check logs in; it used to only ask whether the serial was online.
+        "checks them against the cloud",
+        "checked against the cloud",
     ],
 )
 def test_readme_has_no_known_stale_claims(stale):

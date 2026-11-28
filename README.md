@@ -50,7 +50,7 @@ This repository is a fork of [robmarkoski/pychlorinator-cloud](https://github.co
 | Cloud connection and live updates | Working on one controller | Uses the vendor WebSocket signalling path. The client mimics the vendor's post-connect "vomit" handshake (`0x006B` + `0x0005`) and uses an escalating post-disconnect cooldown; a multi-day soak on one controller held mostly 15–30 minute sessions with automatic recovery from the relay's periodic kicks. Cloud contention is still the main reliability risk. |
 | Acid reservoir tracking | Implemented | HA-side estimate of remaining acid, driven by the controller's daily dosing (there is no tank-level sensor in the protocol). Set your bottle size, press **Log Acid Refill** when you replace it, and the integration tracks remaining volume, % left, used-today, average daily use, and days remaining. The controller's daily dosing counter is read directly in millilitres (firmware 2.7+), matching the panel's "Dosing Pump: N ml today". |
 | BLE onboarding | Removed | Firmware `2.7`+ blocks third-party BLE pairing, so the code that attempted it was removed. Entries created by earlier BLE pairing keep working, as they only ever needed the cloud credentials. See [Firmware Compatibility](#firmware-compatibility). |
-| Credential entry | Implemented | The only setup path: serial number, username and password, checked against the cloud before the entry is created. |
+| Credential entry | Implemented | The only setup path: serial number, username and password, checked by logging in to the cloud before the entry is created, and re-requested through a re-authentication prompt if the cloud later rejects them. |
 | On-demand connection and Stay Connected switch | Implemented, not verified on hardware | Connects only to send a command or refresh state, then releases the chlorinator. Whether frequent client-initiated disconnects affect the cloud relay is not established. See [On-demand connection](#on-demand-connection). |
 | Read-only telemetry | Best covered area | Core state, chemistry, pump, heater, timer readback, lights, and diagnostics are parsed. |
 | System mode write | Implemented, experimental | `Auto -> On -> Auto` has been live tested. Treat `Off` carefully. Known revert/reliability issues are still being investigated. |
@@ -398,7 +398,7 @@ Caveats:
 
 This integration does **not** use your AstralPool app account email and password. It needs three values from the controller: its serial number, a username, and a generated device password.
 
-You read them from the official Android app (see [Extracting the credentials from the official app](#extracting-the-credentials-from-the-official-app)) and enter them in the config flow. They are checked against the cloud before the entry is created, stored in the Home Assistant config entry, and used for the cloud WebSocket from then on.
+You read them from the official Android app (see [Extracting the credentials from the official app](#extracting-the-credentials-from-the-official-app)) and enter them in the config flow. They are checked by logging in to the cloud before the entry is created, stored in the Home Assistant config entry, and used for the cloud WebSocket from then on.
 
 ### HACS Install
 
@@ -420,7 +420,7 @@ You read them from the official Android app (see [Extracting the credentials fro
 1. Get your serial number, username and password (see [Extracting the credentials from the official app](#extracting-the-credentials-from-the-official-app)).
 2. In Home Assistant, go to **Settings → Devices & Services**.
 3. Choose **Add Integration** and search for **AstralPool Halo Cloud**.
-4. Paste the serial number, username and password. Home Assistant checks them against the cloud before continuing; `Could not connect to the chlorinator` means the credentials are wrong or the chlorinator is offline.
+4. Paste the serial number, username and password. Home Assistant checks them by logging in to the cloud with them and then disconnecting, so **close the Halo Chlor Go app first**: the chlorinator allows only one cloud session at a time. If the login fails, the form tells you why (see the troubleshooting table below) and keeps what you typed.
 5. Choose the Home Assistant device name and optional area.
 6. Home Assistant creates the entities and opens the cloud session.
 
@@ -442,7 +442,11 @@ After setup:
 | --- | --- | --- |
 | `AstralPool Halo Cloud unreachable` notification appears, sessions die after 5 to 30 seconds, controls go unavailable | The AstralPool cloud relay (`*.connectmypool.com.au`) is degraded, or the controller's cloud bridge is stuck | First check whether it is a server problem: open the official **AstralPool Halo Chlor** app and try to connect. If the official app also cannot hold a connection (or only Bluetooth works), the cloud relay or the controller bridge is unhealthy. The integration keeps retrying with backoff. If this goes on for a while and the official app also fails, the controller's cloud bridge has likely got stuck in an "unavailable" state that does **not** clear by itself. Turn the controller off at the mains, wait about 30 seconds, then turn it back on. See the power-cycle warning below. |
 | Cloud connection fails or disconnects | Vendor app or another integration owns the cloud session | Close the vendor app. Stop any BLE/cloud integration using the same controller. |
-| Manual setup says `Could not connect to the chlorinator` | Wrong serial, username or password, the chlorinator is offline, or the vendor app holds the cloud session | Re-check the three values, close the vendor app, and try again. |
+| Setup says the username or password was rejected (`invalid_auth`) | The cloud does not accept that username and password for this serial number | Read them again from the app, and check the password is the full 64 characters. Re-pairing in the app can change them. |
+| Setup says the chlorinator is in use (`busy`) | The Halo Chlor Go app, or another client, holds the single cloud session | Close the app and try again. |
+| Setup says it could not reach the chlorinator (`cannot_connect`) | Wrong serial number, or the chlorinator is offline | Check the serial number and that the chlorinator is online in the app. |
+| Setup says the cloud is limiting attempts (`rate_limited`) | Too many recent connection attempts | Wait a few minutes and try again. |
+| A **Re-authentication** prompt appears for the integration | The cloud stopped accepting the saved username or password, for example after re-pairing in the app | Open the prompt and enter the current username and password. The integration stops retrying until you do. |
 | Entities stay `unknown` | No first live payload yet, or cloud session churn | Wait briefly, then check Home Assistant logs for connect, busy, auth, or timeout errors. |
 
 ## Local Mode

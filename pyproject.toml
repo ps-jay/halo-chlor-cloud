@@ -1,13 +1,6 @@
 [tool.ruff]
 target-version = "py314"
 line-length = 140
-# BLE support is going away, so its files are left untouched until it is
-# removed. Delete these entries when that happens.
-extend-exclude = [
-    "custom_components/astralpool_halo_cloud/pychlorinator_cloud/pairing.py",
-    "custom_components/astralpool_halo_cloud/ble_advertisement.py",
-    "custom_components/astralpool_halo_cloud/config_flow.py",
-]
 
 [tool.ruff.lint]
 # Selected explicitly: ruff's default rule set changes between releases, and

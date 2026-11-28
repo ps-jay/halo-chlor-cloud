@@ -2,15 +2,7 @@
   "domain": "astralpool_halo_cloud",
   "name": "AstralPool Halo Cloud",
   "after_dependencies": [
-    "bluetooth_adapters",
     "http"
-  ],
-  "bluetooth": [
-    {
-      "local_name": "HCHLOR",
-      "manufacturer_id": 1095,
-      "connectable": true
-    }
   ],
   "categories": [
     "water.pools_spas"

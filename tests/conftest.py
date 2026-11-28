@@ -80,6 +80,44 @@ class Store:
         Store.saved = dict(data)
 
 
+class ConfigFlow:
+    """Records what a config flow returns instead of driving Home Assistant's flow manager."""
+
+    unique_id: str | None = None
+
+    def __init_subclass__(cls, *, domain=None, **kwargs):
+        super().__init_subclass__(**kwargs)
+        cls.domain = domain
+
+    def async_show_form(self, *, step_id, data_schema=None, errors=None, description_placeholders=None):
+        return {
+            "type": "form",
+            "step_id": step_id,
+            "data_schema": data_schema,
+            "errors": errors or {},
+            "description_placeholders": description_placeholders or {},
+        }
+
+    def async_create_entry(self, *, title, data):
+        return {"type": "create_entry", "title": title, "data": data}
+
+    async def async_set_unique_id(self, unique_id, *, raise_on_progress=True):
+        self.unique_id = unique_id
+
+    def _abort_if_unique_id_configured(self):
+        pass
+
+
+class OptionsFlow:
+    config_entry = None
+
+    def async_show_form(self, *, step_id, data_schema=None, errors=None):
+        return {"type": "form", "step_id": step_id, "data_schema": data_schema, "errors": errors or {}}
+
+    def async_create_entry(self, *, data, title=""):
+        return {"type": "create_entry", "title": title, "data": data}
+
+
 def _install_home_assistant_stubs() -> None:
     _module("homeassistant")
     _module("homeassistant.components")
@@ -88,7 +126,14 @@ def _install_home_assistant_stubs() -> None:
         async_create=lambda *args, **kwargs: NOTIFICATIONS.append(kwargs),
         async_dismiss=lambda *args, **kwargs: None,
     )
-    _module("homeassistant.config_entries", ConfigEntry=object)
+    _module(
+        "homeassistant.config_entries",
+        ConfigEntry=object,
+        ConfigFlow=ConfigFlow,
+        OptionsFlow=OptionsFlow,
+    )
+    _module("homeassistant.data_entry_flow", FlowResult=dict)
+    _module("homeassistant.helpers.selector", selector=lambda config: config)
     _module("homeassistant.const", EVENT_HOMEASSISTANT_STARTED="homeassistant_started")
     _module(
         "homeassistant.core",

@@ -28,10 +28,9 @@ def test_ruff_is_the_only_formatter():
     assert "ruff==" in lint_requirements
 
 
-def test_excluded_files_exist():
-    """A renamed or deleted file would otherwise silently stop being excluded, or stay listed."""
-    missing = [path for path in RUFF["extend-exclude"] if not (ROOT / path).is_file()]
-    assert not missing, f"pyproject.toml excludes files that do not exist: {missing}"
+def test_no_files_are_excluded_from_ruff():
+    """The BLE files were excluded until BLE support was removed; nothing should be now."""
+    assert not RUFF.get("extend-exclude"), f"unexpected ruff exclusions: {RUFF.get('extend-exclude')}"
 
 
 def test_ci_runs_both_ruff_checks():

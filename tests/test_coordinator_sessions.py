@@ -230,3 +230,19 @@ async def test_mode_changes_are_idempotent_and_poll_changes_apply_live(hass, mak
     hass.config_entries.async_update_entry(coordinator._entry, options={**coordinator._entry.options, "poll_interval_minutes": 5})
     await coordinator.async_options_updated()
     assert coordinator.update_interval == datetime.timedelta(minutes=5)
+
+
+# ----------------------------------------------------- Home Assistant tasks
+async def test_the_connection_manager_does_not_hold_up_home_assistant(hass, make_coordinator):
+    """The manager is an endless loop, so it must be a background task.
+
+    Home Assistant waits for ordinary tasks before it moves on (during startup stages, shutdown,
+    and in async_block_till_done). An endless one created with async_create_task would stall that
+    forever.
+    """
+    coordinator = make_coordinator({})  # persistent mode runs the connection manager
+    await coordinator._ensure_connection_task()
+    await asyncio.sleep(0.05)
+    assert coordinator._connection_task is not None and not coordinator._connection_task.done()
+
+    await asyncio.wait_for(hass.async_block_till_done(), timeout=5)

@@ -290,11 +290,47 @@ The reverse-engineering behind this is documented, with source-level evidence, b
 
 ### If you are on blocked firmware
 
-Once the integration has your cloud credentials it does not need BLE again, so the wall is only an *onboarding* problem. If you can already obtain your controller's cloud credentials (serial number, generated username, and generated device password) by other means, the hidden manual credential path (see [Credential Model](#credential-model)) lets you set up the integration without BLE.
+Once the integration has your cloud credentials it does not need BLE again, so the wall is only an *onboarding* problem. If you can obtain your controller's cloud credentials (serial number, generated username, and generated device password) from the official app, choose **Manual credential entry (advanced)** on the first screen of the config flow and skip BLE entirely.
 
-Extracting those credentials from the official app is the hard part and is getting harder: older app builds printed them to the Android system log, but that has been closed in recent app versions. There is no supported, general method provided here. Downgrading controller firmware to `2.3` or earlier, where supported, is the only route that restores normal BLE onboarding.
+Downgrading controller firmware to `2.3` or earlier, where supported, is the only route that restores normal BLE onboarding.
 
-If your controller was already paired to this integration on older firmware and later took a firmware update, your stored credentials keep working — you only hit the wall when trying to onboard a controller fresh on new firmware.
+If your controller was already paired to this integration on older firmware and later took a firmware update, your stored credentials keep working. You only hit the wall when trying to onboard a controller fresh on new firmware.
+
+#### Extracting the credentials from the official app
+
+Older builds of the official **Halo Chlor Go** Android app print the cloud credentials to the Android log on launch. Community reports say build `1.5.5` does this and that `2.0.1` does not. The credentials come from your own controller and your own phone.
+
+You need an Android phone with the app already paired to the chlorinator, and a computer with `adb` (Android Platform Tools) and USB debugging enabled on the phone.
+
+1. Connect the phone by USB and authorise the debugging prompt.
+2. Confirm the phone is visible:
+
+   ```bash
+   adb devices
+   ```
+
+3. Tail the app's log output (the app writes the line to the `mono-stdout` tag):
+
+   ```bash
+   adb logcat -s mono-stdout
+   ```
+
+4. Force-stop and re-launch the Halo Chlor Go app. On launch it prints a line like:
+
+   ```text
+   Credentials Message: {"users":[{"sn":"xxxxxxx","username":"xxx-xxx","password":"<64 characters>"}]}
+   ```
+
+5. Copy the `sn`, `username` and `password` values.
+
+> [!WARNING]
+> These credentials are bearer secrets. Anyone holding them can control the chlorinator through the cloud. Do not share them, commit them, or paste them into chat, issues or screenshots.
+
+Then in Home Assistant: **Settings → Devices & Services → Add Integration → AstralPool Halo Cloud**, choose **Manual credential entry (advanced)**, and paste the serial number, username and password.
+
+The cloud allows one concurrent connection per chlorinator. If the official app is connected while Home Assistant is, one of them gets disconnected. Use the **Pause cloud connection** button or select to free the controller for the phone.
+
+Credit to [@davidbell81](https://github.com/davidbell81) for the original manual-credential work this section is based on.
 
 ## Installation
 
@@ -321,7 +357,7 @@ The normal setup flow is a hybrid:
 6. Home Assistant stores the serial number, chosen username, and generated device password.
 7. Normal operation then switches to the cloud WebSocket.
 
-There is a hidden manual credential path in the config flow, but it is a fallback/debug path for people who already know the serial number, username, and generated device password. Most users will not have those credentials until BLE pairing has succeeded.
+Manual credential entry is offered on the first screen of the config flow for people who already know the serial number, username, and generated device password (see [If you are on blocked firmware](#if-you-are-on-blocked-firmware)). Most users will not have those credentials until BLE pairing has succeeded.
 
 ### HACS Install
 

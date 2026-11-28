@@ -117,42 +117,6 @@ ACID_DOSING_MINUTES = {
     "Off 24 hours": 1440,
 }
 
-# Fixed period options for maintenance programs (Filter For Period,
-# Sanitise For Period). Same time increments as acid dosing.
-MAINTENANCE_PERIOD_OPTIONS = [
-    "1 minute",
-    "2 minutes",
-    "3 minutes",
-    "4 minutes",
-    "5 minutes",
-    "15 minutes",
-    "30 minutes",
-    "45 minutes",
-    "1 hour",
-    "2 hours",
-    "3 hours",
-    "6 hours",
-    "12 hours",
-    "24 hours",
-]
-
-MAINTENANCE_PERIOD_MINUTES = {
-    "1 minute": 1,
-    "2 minutes": 2,
-    "3 minutes": 3,
-    "4 minutes": 4,
-    "5 minutes": 5,
-    "15 minutes": 15,
-    "30 minutes": 30,
-    "45 minutes": 45,
-    "1 hour": 60,
-    "2 hours": 120,
-    "3 hours": 180,
-    "6 hours": 360,
-    "12 hours": 720,
-    "24 hours": 1440,
-}
-
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -172,18 +136,6 @@ async def async_setup_entry(
             HaloActionSelect(coordinator, TIMER_SEASON_SELECT_DESCRIPTION),
             HaloAcidDosingSelect(coordinator),
             HaloConnectionPauseSelect(coordinator),
-            HaloMaintenancePeriodSelect(
-                coordinator,
-                key="filter_for_period",
-                name="Filter For Period",
-                action_fn="start_filter_for_period",
-            ),
-            HaloMaintenancePeriodSelect(
-                coordinator,
-                key="sanitise_for_period",
-                name="Sanitise For Period",
-                action_fn="start_sanitise_for_period",
-            ),
         ]
     )
 
@@ -415,50 +367,3 @@ class HaloConnectionPauseSelect(HaloCloudEntity, SelectEntity):
         if minutes is None:
             raise ValueError(f"Invalid option: {option}")
         await self.coordinator.async_pause_connection(minutes)
-
-
-class HaloMaintenancePeriodSelect(HaloCloudEntity, SelectEntity):
-    """Select to run a maintenance program for a fixed time period.
-
-    Two instances: Filter For Period (action 23) and Sanitise For Period
-    (action 31). Same fixed time options as acid dosing hold.
-    """
-
-    _attr_options = MAINTENANCE_PERIOD_OPTIONS
-    _attr_icon = "mdi:wrench-clock"
-
-    def __init__(
-        self,
-        coordinator: HaloCloudCoordinator,
-        key: str,
-        name: str,
-        action_fn: str,
-    ) -> None:
-        self._action_fn_name = action_fn
-        super().__init__(
-            coordinator,
-            HaloSelectEntityDescription(
-                key=key,
-                name=name,
-                entity_category=EntityCategory.CONFIG,
-            ),
-        )
-
-    @property
-    def available(self) -> bool:
-        data = self.coordinator.data
-        return super().available and self.coordinator.controls_available and data is not None
-
-    @property
-    def current_option(self) -> str | None:
-        """No persistent state — always None (action-trigger select)."""
-        return None
-
-    async def async_select_option(self, option: str) -> None:
-        """Trigger the maintenance program for the selected period."""
-        minutes = MAINTENANCE_PERIOD_MINUTES.get(option)
-        if minutes is None:
-            raise ValueError(f"Invalid option: {option}")
-        async with self.coordinator.async_session() as client:
-            action_fn = getattr(client, self._action_fn_name)
-            await action_fn(minutes)

@@ -185,7 +185,17 @@ async def test_an_unknown_device_is_refused(hass, setup_integration):
 
 
 # ----------------------------------------------- obsolete entity clean-up
-OBSOLETE = ("_filter_period_minutes", "_sanitise_period_minutes", "_operating_days", "_today_cell_runtime_minutes", "_unknown_counter_a")
+OBSOLETE = (
+    "_filter_period_minutes",
+    "_sanitise_period_minutes",
+    "_operating_days",
+    "_today_cell_runtime_minutes",
+    "_unknown_counter_a",
+    "_abort_maintenance_task",
+    "_sanitise_until_tomorrow",
+    "_filter_for_period",
+    "_sanitise_for_period",
+)
 
 
 async def test_obsolete_entities_are_removed_on_setup_and_current_ones_kept(hass, make_entry):

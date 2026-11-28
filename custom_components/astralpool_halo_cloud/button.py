@@ -34,10 +34,6 @@ async def _press_resume_cloud_connection(coordinator: HaloCloudCoordinator) -> N
         await coordinator.async_resume_connection()
 
 
-# Filter For Period and Sanitise For Period are now select entities
-# (select.py: HaloMaintenancePeriodSelect) with fixed time options.
-
-
 async def _press_refresh_optional_values(coordinator: HaloCloudCoordinator) -> None:
     """Refresh optional-tier readbacks without requesting mandatory state."""
     try:
@@ -108,22 +104,6 @@ BUTTON_DESCRIPTIONS: tuple[HaloButtonEntityDescription, ...] = (
         # don't require a live connection to enable the button.
         requires_connection=False,
         press_fn=_press_resume_cloud_connection,
-    ),
-    HaloButtonEntityDescription(
-        key="sanitise_until_tomorrow",
-        name="Sanitise Until Tomorrow",
-        icon="mdi:calendar-clock",
-        entity_category=EntityCategory.CONFIG,
-        press_fn=(lambda coordinator: coordinator.client.start_sanitise_until_timer_tomorrow()),
-    ),
-    # Filter For Period + Sanitise For Period removed — now select entities
-    # with fixed time options (see select.py: HaloMaintenancePeriodSelect).
-    HaloButtonEntityDescription(
-        key="abort_maintenance_task",
-        name="Abort Maintenance Task",
-        icon="mdi:stop-circle-outline",
-        entity_category=EntityCategory.CONFIG,
-        press_fn=lambda coordinator: coordinator.client.abort_maintenance_task(),
     ),
     # Vendor-app parity: BLE/cloud app has a "Hide Error" button on the
     # error-info popup. Sends action 9 (DismissInfoMessage) to the controller.

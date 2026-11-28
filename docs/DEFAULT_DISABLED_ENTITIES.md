@@ -7,7 +7,7 @@ a normal user's device page.
 
 **Current status: ALL ENABLED for the testing phase** (2026-07-06). To restore
 the long-term defaults, re-add `entity_registry_enabled_default=False` to the
-entity descriptions for the keys below (69 entities).
+entity descriptions for the keys below (67 entities).
 
 | Platform | Category | Key | Name |
 |---|---|---|---|
@@ -31,8 +31,6 @@ entity descriptions for the keys below (69 entities).
 | binary_sensor | Diagnostic | `spa_selection` | Spa Selected |
 | binary_sensor | Diagnostic | `standby` | Standby |
 | binary_sensor | Diagnostic | `time_drift` | Time Drift |
-| button | Config | `abort_maintenance_task` | Abort Maintenance Task |
-| button | Config | `sanitise_until_tomorrow` | Sanitise Until Tomorrow |
 | select | Config | `connection_pause_select` | Connection Hold |
 | select | Control | `acid_dosing_select` | Acid Dosing Hold |
 | select | Control | `blade_mode_select` | Blade Mode |
@@ -91,6 +89,6 @@ entity descriptions for the keys below (69 entities).
   last_update, controller_datetime): support/debugging.
 - **Timer internals** (timer_profile_index, *_timer_slots, timer_summary):
   advanced scheduling introspection.
-- **Config selects/buttons** (blade/jets/light mode, acid dosing hold, abort/
-  sanitise-until-tomorrow, connection hold): moved to Config category; enable
+- **Config selects/buttons** (blade/jets/light mode, acid dosing hold,
+  connection hold): moved to Config category; enable
   per preference.

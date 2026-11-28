@@ -4,3 +4,5 @@
 # minimum is the lower bound in manifest.json.
 pytest==9.2.0
 websockets==17.4
+# Stand-in for the library Home Assistant provides; the config flow builds schemas with it.
+voluptuous==0.16.0

@@ -3,22 +3,7 @@
     "step": {
       "user": {
         "title": "Set up AstralPool Halo Cloud",
-        "description": "Choose how to set up the integration. BLE pairing is the normal flow. Manual entry is for advanced users who already have cloud credentials, for example when newer firmware blocks third-party BLE pairing.",
-        "data": {
-          "setup_method": "Setup method"
-        }
-      },
-      "ble_discovery": {
-        "title": "BLE Pairing / Discovery",
-        "description": "Make sure your chlorinator is powered on and nearby. Home Assistant will keep watching over Bluetooth. When Halo appears, enable Pair Mode on the chlorinator panel; Home Assistant will continue automatically when the ready advertisement appears."
-      },
-      "ble_discovery_timeout": {
-        "title": "No Chlorinator Found",
-        "description": "No Halo chlorinator was found over Bluetooth in time. Check power, range, and Bluetooth availability, then try again."
-      },
-      "manual": {
-        "title": "Manual Setup",
-        "description": "Enter your chlorinator credentials manually. After validation, you can choose the Home Assistant device name and optional area.",
+        "description": "Enter the controller's cloud credentials: its serial number, username and generated password. Firmware 2.7 and newer blocks third-party Bluetooth pairing, so read them from the official Halo Chlor Go app (the README explains how). They are checked against the cloud before you continue.",
         "data": {
           "serial_number": "Serial Number",
           "username": "Username",
@@ -27,65 +12,22 @@
       },
       "device_details": {
         "title": "Device Details",
-        "description": "Choose how Halo {serial_number} should appear in Home Assistant. After setup, Home Assistant waits about one minute before the first cloud connection so the controller can finish releasing its pairing session.",
+        "description": "Choose how Halo {serial_number} should appear in Home Assistant.",
         "data": {
           "device_name": "Device Name",
           "area_id": "Area"
         }
-      },
-      "ble_confirm": {
-        "title": "Chlorinator Found",
-        "description": "Found {name}. Enable Pair Mode on the chlorinator panel and Home Assistant will continue automatically when Halo is ready."
-      },
-      "wait_for_pairing": {
-        "title": "Waiting for Pairing Mode",
-        "description": "Enable Pair Mode on the chlorinator panel. Home Assistant is actively watching for the ready pairing advertisement."
-      },
-      "pairing_timeout": {
-        "title": "Pairing Timeout",
-        "description": "Home Assistant did not see a ready pairing advertisement in time. Check power, range, and Pair Mode on the chlorinator panel, then try again."
-      },
-      "ble_username": {
-        "title": "Pair Mode Detected",
-        "description": "Halo is ready to pair. Enter the username to register on the chlorinator. This will be used for cloud access. Max 14 characters.",
-        "data": {
-          "username": "Username"
-        }
-      },
-      "ble_pair_failed": {
-        "title": "Pairing Failed",
-        "description": "BLE pairing did not complete. Check that the chlorinator is still in pairing mode, then try again."
       }
-    },
-    "progress": {
-      "ble_discovery": "Looking for Halo over Bluetooth...",
-      "ble_discovery_looking": "Looking for Halo over Bluetooth...",
-      "ble_discovery_found_waiting": "Found Halo. Waiting for Pair Mode...",
-      "ble_discovery_ready": "Pair Mode detected. Ready to pair...",
-      "wait_for_pairing": "Found Halo. Waiting for Pair Mode..."
     },
     "error": {
       "cannot_connect": "Could not connect to the chlorinator. Check credentials and ensure the chlorinator is online.",
-      "pairing_timeout": "Pairing timed out. Make sure the chlorinator is in pairing mode and nearby.",
-      "pairing_failed": "BLE pairing failed. The chlorinator may have rejected the request.",
-      "bleak_not_installed": "BLE support is not available. Install bleak and ensure Bluetooth is available in Home Assistant.",
-      "username_too_long": "Username must be 14 characters or less.",
-      "username_required": "Username is required.",
-      "device_name_required": "Device name is required.",
-      "unknown": "An unexpected error occurred."
+      "device_name_required": "Device name is required."
     },
     "abort": {
-      "already_configured": "This chlorinator is already configured.",
-      "not_supported": "This device is not supported."
+      "already_configured": "This chlorinator is already configured."
     }
   },
   "selector": {
-    "setup_method": {
-      "options": {
-        "ble": "BLE pairing (recommended)",
-        "manual": "Manual credential entry (advanced)"
-      }
-    },
     "connection_mode": {
       "options": {
         "persistent": "Persistent (always connected)",

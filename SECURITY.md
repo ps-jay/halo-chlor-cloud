@@ -35,9 +35,9 @@ session tokens, or full packet captures in public issues.
 - The presence of `SIGNALLING_AUTH_USERNAME` / `SIGNALLING_AUTH_PASSWORD` in
   the source tree (see above).
 - The integration speaking to AstralPool's cloud. this is by design.
-- Use of the (cloud-required) Bluetooth onboarding flow to retrieve
-  device-generated cloud credentials. The credentials are stored locally in
-  Home Assistant config entry data and never leave your installation.
+- Entering the device-generated cloud credentials during setup. They are stored
+  locally in the Home Assistant config entry data and are only sent to
+  AstralPool's cloud to connect to your own chlorinator.
 
 ## Not Affiliated
 

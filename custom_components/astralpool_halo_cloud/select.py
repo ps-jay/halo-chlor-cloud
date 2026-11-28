@@ -374,7 +374,7 @@ _PAUSE_OPTIONS = [_PAUSE_IDLE_OPTION, "Resume connection", *_PAUSE_MINUTES]
 
 
 class HaloConnectionPauseSelect(HaloCloudEntity, SelectEntity):
-    """Select to pause the cloud connection so the vendor app or BLE can connect."""
+    """Select to pause the cloud connection so the vendor app can connect."""
 
     _attr_options = _PAUSE_OPTIONS
 

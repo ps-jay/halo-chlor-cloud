@@ -26,7 +26,6 @@ from .const import (
     CONF_IDLE_DISCONNECT_SECONDS,
     CONF_PASSWORD,
     CONF_POLL_INTERVAL_MINUTES,
-    CONF_POST_PAIR_CLOUD_SETTLE_UNTIL,
     CONF_SERIAL_NUMBER,
     CONF_USERNAME,
     CONNECTION_MODE_ON_DEMAND,
@@ -162,7 +161,6 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
         self.client.on_data = self._handle_client_data
         self.client.on_disconnect = self._handle_client_disconnect
         self.data = self.client.data
-        self._apply_post_pair_settle_delay()
 
     async def async_load_persistent_state(self) -> None:
         """Load HA-side persistent state (acid reservoir). Called during setup."""
@@ -300,33 +298,6 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
     def _schedule_next_connect(self, delay_seconds: int) -> None:
         """Schedule the earliest next connection attempt."""
         self._next_connect_at = datetime.datetime.now(datetime.UTC) + datetime.timedelta(seconds=max(0, int(delay_seconds)))
-
-    @callback
-    def _apply_post_pair_settle_delay(self) -> None:
-        """Delay the first cloud connect for newly BLE-paired entries."""
-        raw_until = self._entry.data.get(CONF_POST_PAIR_CLOUD_SETTLE_UNTIL)
-        if not raw_until:
-            return
-
-        try:
-            settle_until = datetime.datetime.fromisoformat(str(raw_until))
-        except ValueError:
-            _LOGGER.debug("Ignoring malformed post-pair cloud settle timestamp: %r", raw_until)
-            return
-
-        if settle_until.tzinfo is None:
-            settle_until = settle_until.replace(tzinfo=datetime.UTC)
-
-        now = datetime.datetime.now(datetime.UTC)
-        if settle_until <= now:
-            return
-
-        self._next_connect_at = settle_until
-        delay = max(1, int((settle_until - now).total_seconds()))
-        _LOGGER.info(
-            "BLE pairing completed recently; delaying initial Halo cloud connect for %ss while the controller releases its pairing session",
-            delay,
-        )
 
     @callback
     def _handle_client_disconnect(self) -> None:

@@ -11,10 +11,6 @@
 >
 > **This fork requires Halo Chlor firmware `2.7` or newer.** The controller reports its version in `buildinfo.pbver` during cloud connection, and the Firmware Version sensor shows it. Older firmware is not supported. Controller variants, regions, and accessory combinations are untested. See [Firmware Compatibility](#firmware-compatibility).
 >
-> **If your firmware allows it, a BLE-based integration is the better choice.** The cloud path is contended, brittle, depends on internet access, and depends on Astral's servers. The vendor backend appears to allow very limited simultaneous sessions. Firmware `2.7` and newer, which this fork requires, blocks third-party BLE pairing (see [Firmware Compatibility](#firmware-compatibility)), so the cloud is the only route there.
->
-> **DO NOT run this integration and a BLE integration against the same chlorinator at the same time. Pick one.** Running both can cause cloud disconnects, BLE pairing failures, and unpredictable controller state.
->
 > This project is not affiliated with AstralPool, Astral, Fluidra, or Astral Labs. Astral can change the backend or device protocol at any time and this may stop working.
 
 <p align="center">

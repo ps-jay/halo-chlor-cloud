@@ -89,7 +89,7 @@ These are the entities users actively interact with. Cloud-backed writes need a 
 | Entity keys | Type | Stability |
 | --- | --- | --- |
 | `mode_select` | select | Experimental. `Auto -> On -> Auto` has been tested on one controller. Pump/system mode revert behavior is still under investigation. |
-| `pool_spa_select` | select | Experimental. Asks the controller to switch between pool and spa, and shows what it reports. The valves are moved by whatever the controller is wired to. |
+| `pool_spa_select` | select | Experimental. Asks the controller to switch between pool and spa, and shows what it reports. The valves are moved by whatever the controller is wired to. Like the app, it only changes while the system mode is On; in Auto the controller chooses. |
 | `pump_speed_select` | select | Experimental. Manual `Low`, `Medium`, and `High` writes exist, but reliability is still under investigation. |
 | `light_mode_select` | select | Experimental, accessory-dependent. |
 | `connection_pause_select`, `connection_pause_minutes` | select, number | Local HA controls for temporarily releasing the cloud connection. Useful when opening the vendor app. |

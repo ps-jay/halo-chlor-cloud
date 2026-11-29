@@ -118,6 +118,10 @@ class HaloPoolSpaSelect(HaloCloudEntity, SelectEntity):
     The controller does this itself, and moves whatever valves it is wired to. The state comes
     back in the controller's main state packet, which is the same flag the Spa Selected sensor
     reads, so this shows what the controller reports rather than what was last asked for.
+
+    In the vendor app pool/spa is only the user's to change while the system mode is On; in
+    Auto the controller chooses. So changes are refused in any other mode, while the current
+    value stays visible.
     """
 
     _attr_options = ["Pool", "Spa"]
@@ -151,6 +155,11 @@ class HaloPoolSpaSelect(HaloCloudEntity, SelectEntity):
         """Ask the controller to switch to the pool or the spa."""
         if option not in self._attr_options:
             raise ValueError(f"Invalid option: {option}")
+        mode = self.coordinator.data.mode if self.coordinator.data is not None else None
+        if mode != "On":
+            raise HomeAssistantError(
+                f"Pool/Spa can only be changed while the system mode is On (it is {mode}); in Auto the controller chooses."
+            )
         async with self.coordinator.async_session() as client:
             if option == "Pool":
                 await client.select_pool()

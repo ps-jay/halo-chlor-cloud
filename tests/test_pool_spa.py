@@ -61,9 +61,10 @@ def _coordinator(hass):
     return next(iter(hass.data[DOMAIN].values()))
 
 
-def _report_state(hass, *, spa: bool):
+def _report_state(hass, *, spa: bool, mode: str = "On"):
     """Make the fake controller report its state, as the real one does after connecting."""
     coordinator = _coordinator(hass)
+    coordinator.client.data.mode = mode
     coordinator.client.data.cmd_last_seen[STATE_CMD_ID] = datetime.datetime.now(datetime.UTC)
     coordinator.client.data.spa_selection = spa
     coordinator.async_set_updated_data(coordinator.client.data)
@@ -149,3 +150,17 @@ async def test_choosing_opens_a_session_in_on_demand_mode(hass, setup_integratio
     await _select(hass, "Spa")
 
     assert client.connects == connects + 1
+
+
+@pytest.mark.parametrize("mode", ["Auto", "Off"])
+async def test_it_refuses_to_change_unless_the_system_mode_is_on(hass, setup_integration, mode):
+    """In the app pool/spa is only the user's to change while the pump mode is On; in Auto the controller chooses."""
+    entry = await setup_integration(ON_DEMAND)
+    _report_state(hass, spa=False, mode=mode)
+    await hass.async_block_till_done()
+    assert hass.states.get(SELECT).state == "Pool", "the current value is still shown"
+
+    with pytest.raises(HomeAssistantError, match="system mode is On"):
+        await _select(hass, "Spa")
+
+    assert not hass.data[DOMAIN][entry.entry_id].client.sent, "nothing was sent to the controller"

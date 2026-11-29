@@ -276,7 +276,6 @@ TIME_CMD_ID = 0x0002
 DATE_CMD_ID = 0x0003
 
 STATE_CMD_ID = 0x0068
-EQUIPMENT_MODE_CMD_ID = 0x00C9  # TEMPORARY diagnostic: valve modes and relay-on bitfield, to find the real pool/spa state
 SETPOINT_CMD_ID = 0x0066
 SETTINGS_CMD_ID = 0x0064
 MEASUREMENTS_CMD_ID = 0x0259
@@ -317,7 +316,6 @@ MANDATORY_REFRESH_CMD_IDS = (
     SETTINGS_CMD_ID,  # 0x0064 — cell model, pump config, dosing capable
     CAPABILITIES_CMD_ID,  # 0x0069 — control types, bounds, capabilities
     MAINTENANCE_STATE_CMD_ID,  # 0x006A — acid dosing hold state
-    EQUIPMENT_MODE_CMD_ID,  # 0x00C9 — TEMPORARY diagnostic
     EQUIPMENT_PARAMETER_CMD_ID,  # 0x00CA — live timer pump speed
     TIMER_STATE_CMD_ID,  # 0x0192 — timer profile index
     HEATER_STATE_CMD_ID,  # 0x044E — heater temperature, mode, error
@@ -1293,11 +1291,11 @@ class HaloWebSocketClient:
 
     async def select_pool(self) -> None:
         """Select pool (action 7). The controller moves the valves; re-read state to see the result."""
-        await self.send_action(7, b"", refresh_cmd_ids=(STATE_CMD_ID, EQUIPMENT_MODE_CMD_ID))
+        await self.send_action(7, b"", refresh_cmd_ids=(STATE_CMD_ID,))
 
     async def select_spa(self) -> None:
         """Select spa (action 8). The controller moves the valves; re-read state to see the result."""
-        await self.send_action(8, b"", refresh_cmd_ids=(STATE_CMD_ID, EQUIPMENT_MODE_CMD_ID))
+        await self.send_action(8, b"", refresh_cmd_ids=(STATE_CMD_ID,))
 
     async def dismiss_info_message(self, message_code: int = 0) -> None:
         data = struct.pack("<H", message_code) if message_code else b""

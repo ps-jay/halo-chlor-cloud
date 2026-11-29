@@ -104,17 +104,6 @@ def controller_clock_drift_gt_threshold(
     return delta > (threshold_minutes * 60)
 
 
-def _temporary_raw_payloads(data: ChlorinatorLiveData) -> dict[str, object]:
-    """TEMPORARY diagnostic: every raw frame received, with when, to find where pool/spa is reported."""
-    return {
-        f"0x{cmd_id:04x}": {
-            "hex": raw.hex(),
-            "seen": data.cmd_last_seen[cmd_id].isoformat() if cmd_id in data.cmd_last_seen else None,
-        }
-        for cmd_id, raw in sorted(data.raw_payloads.items())
-    }
-
-
 @dataclass(frozen=True, kw_only=True)
 class HaloBinarySensorEntityDescription(BinarySensorEntityDescription):
     """Describes a Halo Cloud binary sensor."""
@@ -228,7 +217,6 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[HaloBinarySensorEntityDescription, ...] = (
         icon="mdi:hot-tub",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.spa_selection,
-        attributes_fn=_temporary_raw_payloads,  # TEMPORARY diagnostic
     ),
     HaloBinarySensorEntityDescription(
         key="heater_on",

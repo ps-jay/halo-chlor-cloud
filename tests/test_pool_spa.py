@@ -12,7 +12,6 @@ from homeassistant.exceptions import HomeAssistantError
 from custom_components.astralpool_halo_cloud.pychlorinator_cloud import payload_parsers as parsers
 from custom_components.astralpool_halo_cloud.pychlorinator_cloud.websocket_client import (
     ACTION_CMD_ID,
-    EQUIPMENT_MODE_CMD_ID,
     STATE_CMD_ID,
     HaloWebSocketClient,
 )
@@ -46,7 +45,7 @@ async def test_the_client_sends_the_app_action_and_rereads_the_state(method, act
 
     # [0x03 write][0x01F4 action command, u16 LE][action][16 bytes of data]
     assert sent == [bytes([0x03]) + struct.pack("<H", ACTION_CMD_ID) + bytes([action]) + bytes(16)]
-    assert refreshed == [STATE_CMD_ID, EQUIPMENT_MODE_CMD_ID], "the result is read back from the controller, not assumed"
+    assert refreshed == [STATE_CMD_ID], "the result is read back from the controller, not assumed"
 
 
 @pytest.mark.parametrize(("flags", "expected"), [(SPA_FLAG, True), (0, False), (0xFFFF & ~SPA_FLAG, False)])

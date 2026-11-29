@@ -1,11 +1,13 @@
 """Per-model lighting colour/effect code maps for SetZoneColour writes.
 
 The colour byte sent in a SetZoneColour (action 5, cmd 0x01F5) write is the
-vendor's per-model ``LightColour.Value`` — a small 0-based index — NOT the
-global ``Colours`` enum ordinal (0-67) that the controller reports back in
-light STATE. The two numbering schemes are independent; this module only
-covers the SEND side. Maps are transcribed from the decompiled
-``LightColour`` struct, keyed by the ``Lighting.Models`` enum int.
+vendor's per-model ``LightColour.Value`` — a small 0-based index. The
+decompiled app suggests the controller reports colours in light STATE with a
+global ``Colours`` enum (0-67) instead, but that was not what a real SLX/FLX
+did: it reported the same number it was sent, for all 12 colours and effects
+(see ``REPORTED_CODE_IS_WRITE_VALUE``). Other models are unchecked.
+Maps are transcribed from the decompiled ``LightColour`` struct, keyed by the
+``Lighting.Models`` enum int.
 """
 
 from __future__ import annotations
@@ -124,20 +126,48 @@ def available_light_colours(model: int | None) -> list[str]:
     return list(PER_MODEL_LIGHT_COLOURS.get(model, {}).keys())
 
 
-def resolve_light_colour(model: int | None, name: str) -> int | None:
-    """Map a colour/effect name to its per-model wire value (case-insensitive).
-
-    Returns None if the model is unknown or the name is not valid for it.
-    """
+def canonical_light_colour(model: int | None, name: str) -> str | None:
+    """Return the model's own spelling of a colour/effect name (case-insensitive), or None."""
     if model is None:
         return None
     table = PER_MODEL_LIGHT_COLOURS.get(model)
     if not table:
         return None
     if name in table:
-        return table[name]
+        return name
     lowered = name.strip().lower()
-    for key, value in table.items():
+    for key in table:
         if key.lower() == lowered:
-            return value
+            return key
+    return None
+
+
+def resolve_light_colour(model: int | None, name: str) -> int | None:
+    """Map a colour/effect name to its per-model wire value (case-insensitive).
+
+    Returns None if the model is unknown or the name is not valid for it.
+    """
+    canonical = canonical_light_colour(model, name)
+    if canonical is None or model is None:
+        return None
+    return PER_MODEL_LIGHT_COLOURS[model][canonical]
+
+
+# Light models checked on a real controller to report a colour (0x012C) with the same number the
+# colour is set with, so the reported number can be turned straight into a name. SLX/FLX: all 12
+# colours and effects were set one at a time and read back as 0 to 11, each matching what the
+# light did. Any other model is unchecked, and its current colour is learned instead.
+REPORTED_CODE_IS_WRITE_VALUE: frozenset[int] = frozenset({0})
+
+
+def reported_light_colour(model: int | None, code: int) -> str | None:
+    """Name the colour a controller reports, for a model whose reported number is the write value.
+
+    Returns None for any other model, and for a number the model has no colour for.
+    """
+    if model is None or model not in REPORTED_CODE_IS_WRITE_VALUE:
+        return None
+    for name, value in PER_MODEL_LIGHT_COLOURS[model].items():
+        if value == code:
+            return name
     return None

@@ -32,7 +32,13 @@ from .exceptions import (
     SignallingError,
     SignallingUnavailableError,
 )
-from .light_colours import available_light_colours, resolve_light_colour
+from .light_colours import (
+    REPORTED_CODE_IS_WRITE_VALUE,
+    available_light_colours,
+    canonical_light_colour,
+    reported_light_colour,
+    resolve_light_colour,
+)
 from .payload_parsers import parse_data_payload
 from .signalling import map_signalling_failure
 
@@ -197,6 +203,11 @@ class ChlorinatorLiveData:
     light_zone2_active_source: str | None = None
     light_zone3_active_source: str | None = None
     light_zone4_active_source: str | None = None
+    # The colour byte per zone as the controller reports it in 0x012C. For a model checked to report
+    # the number it is set with this names the colour at once; for any other model it only becomes
+    # a name once that colour has been set from here and the byte seen (light_zone1_colour).
+    light_zone_colours_raw: list[int] | None = None
+    light_zone1_colour: str | None = None
     lighting_enabled: bool | None = None
     onboard_light_enabled: bool | None = None
     lighting_model: int | None = None
@@ -284,6 +295,8 @@ CAPABILITIES_CMD_ID = 0x0069
 MAINTENANCE_STATE_CMD_ID = 0x006A
 LIGHT_STATE_CMD_ID = 0x012C
 LIGHT_CAPABILITIES_CMD_ID = 0x012D
+# How long after setting a colour from here a report of the controller's byte for it is still believed.
+_LIGHT_COLOUR_LEARN_SECONDS = 30.0
 TEMPERATURE_CMD_ID = 0x0009
 HEATER_STATE_CMD_ID = 0x044E
 SOLAR_STATE_CMD_ID = 0x04B2  # live solar roof/water/solar temps, pump, mode
@@ -454,6 +467,11 @@ class HaloWebSocketClient:
         self._last_timer_config_refresh: datetime.datetime | None = None
         self._valve_custom_name_buffer: dict[int, dict[Any, Any]] = {}
         self._light_zone_name_buffer: dict[int, dict[Any, Any]] = {}
+        # (lighting model, controller colour byte) -> colour name, learned from colours set here.
+        self._learned_light_colours: dict[tuple[int, int], str] = {}
+        # A colour just sent, waiting for the controller to report the byte it maps to:
+        # (zone, name, byte reported before the write, time.monotonic() after which to give up).
+        self._pending_light_colour: tuple[int, str, int | None, float] | None = None
         self._relay_custom_name_buffer: dict[int, dict[Any, Any]] = {}
         self.on_data: Callable[[dict[str, Any]], None] | None = None
         self.on_disconnect: Callable[[], None] | None = None
@@ -1213,6 +1231,39 @@ class HaloWebSocketClient:
             bytes([action, zone]),
         )
         self.data.light_mode = mode
+        # Read the lamp's real state back, so it is not left at the guess above.
+        await self._refresh_characteristics(LIGHT_STATE_CMD_ID)
+
+    def _update_light_colour(self) -> None:
+        """Name the current colour from the byte the controller reports.
+
+        For a model checked to report the number the colour is set with (see light_colours.py) the
+        name comes straight from that table. For any other model the numbering may differ and its
+        table is not known, so the first time each colour is set from here, the byte the controller
+        reports for it is remembered. A colour never set from here (or changed in the vendor app to
+        one not yet seen) stays unnamed (None) instead of being guessed.
+        """
+        model = self.data.lighting_model
+        raw = self.data.light_zone_colours_raw
+        if model is None or not raw:
+            self.data.light_zone1_colour = None
+            return
+        if model in REPORTED_CODE_IS_WRITE_VALUE:
+            self.data.light_zone1_colour = reported_light_colour(model, raw[0])
+            return
+        pending = self._pending_light_colour
+        if pending is not None:
+            zone, name, before, deadline = pending
+            if time.monotonic() > deadline:
+                self._pending_light_colour = None
+            elif zone < len(raw):
+                reported = raw[zone]
+                # An unchanged byte may be a frame from before the controller acted: keep waiting,
+                # unless that byte is already known to be this colour.
+                if reported != before or self._learned_light_colours.get((model, reported)) == name:
+                    self._learned_light_colours[(model, reported)] = name
+                    self._pending_light_colour = None
+        self.data.light_zone1_colour = self._learned_light_colours.get((model, raw[0]))
 
     async def set_light_colour(self, colour: str, zone: int = 0) -> None:
         """Set a lighting zone's colour/effect (SetZoneColour, action 5).
@@ -1229,7 +1280,20 @@ class HaloWebSocketClient:
         if value is None:
             valid = ", ".join(available_light_colours(self.data.lighting_model))
             raise ValueError(f"Colour {colour!r} is not valid for this light model. Valid options: {valid}")
-        await self._send_padded_write(LIGHT_CMD_ID, bytes([5, zone, value]))
+        raw = self.data.light_zone_colours_raw or []
+        before = raw[zone] if zone < len(raw) else None
+        canonical = canonical_light_colour(self.data.lighting_model, colour)
+        if canonical is not None and self.data.lighting_model not in REPORTED_CODE_IS_WRITE_VALUE:
+            self._pending_light_colour = (zone, canonical, before, time.monotonic() + _LIGHT_COLOUR_LEARN_SECONDS)
+        try:
+            await self._send_padded_write(
+                LIGHT_CMD_ID,
+                bytes([5, zone, value]),
+                refresh_cmd_ids=(LIGHT_STATE_CMD_ID,),
+            )
+        except BaseException:
+            self._pending_light_colour = None  # nothing was set, so there is nothing to learn
+            raise
         LOGGER.info("Set light zone %d colour to %s (value %d)", zone, colour, value)
 
     async def synchronise_light_colour(self, zone: int = 0) -> None:
@@ -1738,6 +1802,8 @@ class HaloWebSocketClient:
             self.data.light_zone2_active_source = parsed.get("zone2_active_source")
             self.data.light_zone3_active_source = parsed.get("zone3_active_source")
             self.data.light_zone4_active_source = parsed.get("zone4_active_source")
+            self.data.light_zone_colours_raw = parsed.get("zone_colours_raw")
+            self._update_light_colour()
         elif parsed.get("type") == "light_capabilities":
             self.data.lighting_enabled = parsed.get("lighting_enabled")
             self.data.onboard_light_enabled = parsed.get("onboard_light_enabled")
@@ -1748,6 +1814,7 @@ class HaloWebSocketClient:
             self.data.zone2_is_multicolour = parsed.get("zone2_is_multicolour")
             self.data.zone3_is_multicolour = parsed.get("zone3_is_multicolour")
             self.data.zone4_is_multicolour = parsed.get("zone4_is_multicolour")
+            self._update_light_colour()
         elif parsed.get("type") == "timer_pump_speed":
             self.data.timer_pump_speed = parsed.get("timer_pump_speed")
             self.data.timer_pump_speed_code = parsed.get("timer_pump_speed_code")

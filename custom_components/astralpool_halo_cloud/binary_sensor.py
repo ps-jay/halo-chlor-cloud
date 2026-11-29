@@ -171,12 +171,6 @@ BINARY_SENSOR_DESCRIPTIONS: tuple[HaloBinarySensorEntityDescription, ...] = (
         value_fn=lambda data: data.cell_is_reversing,
     ),
     HaloBinarySensorEntityDescription(
-        key="chemistry_values_current",
-        name="Chemistry Values Current",
-        icon="mdi:test-tube",
-        value_fn=lambda data: data.chemistry_values_current,
-    ),
-    HaloBinarySensorEntityDescription(
         key="chemistry_values_valid",
         name="Chemistry Values Valid",
         icon="mdi:test-tube-check",

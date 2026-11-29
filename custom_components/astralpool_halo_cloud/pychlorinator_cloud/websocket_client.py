@@ -81,7 +81,6 @@ class ChlorinatorLiveData:
     cell_is_operating: bool = False
     cell_is_reversed: bool = False
     cell_is_reversing: bool = False
-    chemistry_values_current: bool = False
     chemistry_values_valid: bool = False
     sanitising_until_next_timer_tomorrow: bool = False
     cooling_fan_on: bool = False
@@ -1599,10 +1598,6 @@ class HaloWebSocketClient:
                     parsed.get("error_info"),
                 )
             self.data.info_message = parsed.get("info_message")
-            self.data.chemistry_values_current = parsed.get(
-                "chemistry_values_current",
-                False,
-            )
             self.data.chemistry_values_valid = parsed.get(
                 "chemistry_values_valid",
                 False,

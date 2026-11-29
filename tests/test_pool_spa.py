@@ -17,7 +17,7 @@ from custom_components.astralpool_halo_cloud.pychlorinator_cloud.websocket_clien
 )
 
 SELECT = "select.halo_1234567_pool_spa"
-SPA_FLAG = 0x0004
+SPA_FLAG = 0x0001  # bit 0 of the first state byte; see FLAG_SPA_SELECTED in payload_parsers
 
 
 def _state_frame(flags: int) -> bytes:
@@ -54,6 +54,35 @@ def test_the_spa_flag_reaches_the_live_data(flags, expected):
     client = HaloWebSocketClient("1", "user", "password")
     client._update_data(parsers.parse_data_payload(raw), raw)
     assert client.data.spa_selection is expected
+
+
+# State packets captured from a real unit on firmware 2.7 (the 0x0068 frame as received).
+# The Pool frames are from Pool, the Spa frames from Spa, as confirmed on the unit's touch screen.
+REAL_FRAMES = [
+    ("0168000204d50e0103b002034a0000000000a000", False),  # Pool, pump at full speed
+    ("0168000204c60e0103b102034a0000000000a000", False),  # Pool
+    ("016800020000000104b002044a0000000000a000", False),  # Pool, pump just starting
+    ("0168000302dd070103b102034a0000000000a000", True),  # Spa
+    ("0168000302ce070103ae02034b0000000000a000", True),  # Spa
+]
+
+
+@pytest.mark.parametrize(("frame", "spa"), REAL_FRAMES)
+def test_real_state_packets_say_pool_or_spa(frame, spa):
+    raw = bytes.fromhex(frame)
+    client = HaloWebSocketClient("1", "user", "password")
+    client._update_data(parsers.parse_data_payload(raw), raw)
+    assert client.data.spa_selection is spa
+
+
+def test_the_old_spa_bit_is_ignored():
+    """0x0004 was decoded as spa mode, and never moved on the unit it was tested on."""
+    raw = _state_frame(0x0004)
+    assert parsers.parse_data_payload(raw)["spa_mode"] is False
+
+
+def test_bit_zero_is_no_longer_reported_as_chemistry_values():
+    assert "chemistry_values_current" not in parsers.parse_data_payload(_state_frame(SPA_FLAG))
 
 
 # ----------------------------------------------------------- the select

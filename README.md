@@ -23,7 +23,7 @@
 
 Halo Chlor Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes 134 Home Assistant entities (75 sensors, 45 binary sensors, 5 selects, 2 numbers, 6 buttons, 1 switch), and two `astralpool_halo_cloud.*` service calls.
+The integration exposes 136 Home Assistant entities (75 sensors, 45 binary sensors, 6 selects, 2 numbers, 6 buttons, 1 switch, 1 light), and two `astralpool_halo_cloud.*` service calls.
 
 > [!NOTE]
 > All entities are enabled by default. Disable any you do not want from the device page.
@@ -91,7 +91,9 @@ These are the entities users actively interact with. Cloud-backed writes need a 
 | `mode_select` | select | Experimental. `Auto -> On -> Auto` has been tested on one controller. Pump/system mode revert behavior is still under investigation. |
 | `pool_spa_select` | select | Experimental. Asks the controller to switch between pool and spa, and shows what it reports. The valves are moved by whatever the controller is wired to. Like the app, it only changes while the system mode is On; in Auto the controller chooses. |
 | `pump_speed_select` | select | Experimental. Manual `Low`, `Medium`, and `High` writes exist, but reliability is still under investigation. |
-| `light_mode_select` | select | Experimental, accessory-dependent. |
+| `light_mode_select` | select | Experimental, accessory-dependent. `Off`, `On` or `Auto`. |
+| `pool_light` | light | On/off only. Turning it on sets the light mode to `On` and turning it off sets `Off`, so it never chooses `Auto`; use `light_mode_select` for that. It shows whether the light is lit, and the mode is in its `light_mode` attribute. |
+| `light_colour_select` | select | Experimental. The colours and effects of the light model the controller reports (none for a single-colour light). The controller reports the current colour in a numbering this integration does not have the table for, so the select shows a colour only after it has been set from here and seen reported. A colour chosen in the vendor app, or any colour after a restart, reads unknown; the controller's own byte is in the `controller_colour_code` attribute. |
 | `connection_pause_select`, `connection_pause_minutes` | select, number | Local HA controls for temporarily releasing the cloud connection. Useful when opening the vendor app. |
 | `pause_cloud_connection`, `resume_cloud_connection` | button | Local HA controls for the same cloud-session release workflow. |
 | `stay_connected_switch` | switch | Local HA control. On keeps one cloud session open; off connects only when needed. See [On-demand connection](#on-demand-connection). |

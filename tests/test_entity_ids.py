@@ -15,7 +15,7 @@ from conftest import DOMAIN, ON_DEMAND, SERIAL
 from homeassistant.helpers import entity_registry as er
 
 README = (Path(__file__).resolve().parents[1] / "README.md").read_text()
-PLATFORMS = ("sensor", "binary_sensor", "select", "number", "button", "switch")
+PLATFORMS = ("sensor", "binary_sensor", "select", "number", "button", "switch", "light")
 
 # unique_id key -> entity_id, including keys whose display name differs from the key.
 EXPECTED = {
@@ -25,6 +25,8 @@ EXPECTED = {
     "connected": "binary_sensor.halo_1234567_cloud_connected",
     "pause_cloud_connection": "button.halo_1234567_pause_cloud_connection",
     "stay_connected_switch": "switch.halo_1234567_stay_connected",
+    "light_colour_select": "select.halo_1234567_light_colour",
+    "pool_light": "light.halo_1234567_pool_light",
     "connection_pause_minutes": "number.halo_1234567_cloud_pause_duration",
     "dismiss_info_message": "button.halo_1234567_hide_error",
 }
@@ -75,12 +77,12 @@ async def test_every_entity_id_in_the_readme_exists(registry_entries):
 async def test_the_readme_entity_counts_match_the_registry(registry_entries):
     counts = Counter(entity.domain for entity in registry_entries)
     match = re.search(
-        r"exposes (\d+) Home Assistant entities \((\d+) sensors, (\d+) binary sensors, (\d+) selects, (\d+) numbers, (\d+) buttons, (\d+) switch\)",
+        r"exposes (\d+) Home Assistant entities \((\d+) sensors, (\d+) binary sensors, (\d+) selects, (\d+) numbers, (\d+) buttons, (\d+) switch, (\d+) light\)",
         README,
     )
     assert match, "the README should state the entity counts"
-    total, sensors, binary_sensors, selects, numbers, buttons, switches = map(int, match.groups())
-    assert (sensors, binary_sensors, selects, numbers, buttons, switches) == tuple(
-        counts[platform] for platform in ("sensor", "binary_sensor", "select", "number", "button", "switch")
+    total, sensors, binary_sensors, selects, numbers, buttons, switches, lights = map(int, match.groups())
+    assert (sensors, binary_sensors, selects, numbers, buttons, switches, lights) == tuple(
+        counts[platform] for platform in ("sensor", "binary_sensor", "select", "number", "button", "switch", "light")
     )
     assert total == len(registry_entries) == sum(counts.values())

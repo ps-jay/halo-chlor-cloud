@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 INTEGRATION = ROOT / "custom_components" / "astralpool_halo_cloud"
 README = (ROOT / "README.md").read_text()
-PLATFORMS = ("sensor", "binary_sensor", "select", "number", "button", "switch")
+PLATFORMS = ("sensor", "binary_sensor", "select", "number", "button", "switch", "light")
 
 
 def _github_anchor(heading: str) -> str:

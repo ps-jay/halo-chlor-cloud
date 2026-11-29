@@ -26,7 +26,7 @@ DEFAULT_IDLE_DISCONNECT_SECONDS = 60
 DEFAULT_POLL_INTERVAL_MINUTES = 30
 
 
-PLATFORMS = ["sensor", "binary_sensor", "select", "number", "button", "switch"]
+PLATFORMS = ["sensor", "binary_sensor", "select", "number", "button", "switch", "light"]
 
 
 def default_device_name(serial_number: str | None) -> str:

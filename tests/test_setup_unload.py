@@ -22,7 +22,7 @@ async def test_every_platform_registers_entities(hass, setup_integration):
     entry = await setup_integration(ON_DEMAND)
     assert entry.state is ConfigEntryState.LOADED
     domains = {entity.domain for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)}
-    assert domains == {"sensor", "binary_sensor", "select", "number", "button", "switch"}
+    assert domains == {"sensor", "binary_sensor", "select", "number", "button", "switch", "light"}
 
 
 async def test_unload_removes_the_coordinator_and_the_entities(hass, setup_integration):

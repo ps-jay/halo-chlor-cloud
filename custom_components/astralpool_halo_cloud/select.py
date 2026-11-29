@@ -16,6 +16,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .coordinator import HaloCloudCoordinator
 from .entity import HaloCloudEntity
+from .pychlorinator_cloud.light_colours import available_light_colours
 from .pychlorinator_cloud.websocket_client import STATE_CMD_ID
 
 
@@ -53,6 +54,12 @@ LIGHT_SELECT_DESCRIPTION = HaloSelectEntityDescription(
 )
 
 
+LIGHT_COLOUR_SELECT_DESCRIPTION = HaloSelectEntityDescription(
+    key="light_colour_select",
+    name="Light Colour",
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -66,6 +73,7 @@ async def async_setup_entry(
             HaloPumpSpeedSelect(coordinator),
             HaloPoolSpaSelect(coordinator),
             HaloActionSelect(coordinator, LIGHT_SELECT_DESCRIPTION),
+            HaloLightColourSelect(coordinator),
             HaloConnectionPauseSelect(coordinator),
         ]
     )
@@ -246,6 +254,61 @@ class HaloActionSelect(HaloCloudEntity, SelectEntity):
             raise HomeAssistantError("This control is not configured")
         async with self.coordinator.async_session() as client:
             await self.entity_description.command_fn(client, option)
+
+
+class HaloLightColourSelect(HaloCloudEntity, SelectEntity):
+    """Choose the pool light's colour or effect.
+
+    The names on offer depend on the light model the controller reports, so there are none until
+    it has. The controller reports the current colour in a numbering that differs from the one
+    used to set it, and that table is not known. So the current colour is shown only once it
+    matches a colour set from here; until then (after a restart, or a colour chosen in the vendor
+    app) it reads unknown, and `controller_colour_code` carries the controller's own byte.
+    """
+
+    def __init__(self, coordinator: HaloCloudCoordinator) -> None:
+        """Initialise the colour selector."""
+        super().__init__(coordinator, LIGHT_COLOUR_SELECT_DESCRIPTION)
+
+    @property
+    def options(self) -> list[str]:
+        """The colours and effects this controller's light model has."""
+        data = self.coordinator.data
+        return available_light_colours(data.lighting_model) if data is not None else []
+
+    @property
+    def available(self) -> bool:
+        """Only offer colours once the light model is known, and for a light that has them."""
+        data = self.coordinator.data
+        return (
+            super().available
+            and self.coordinator.controls_available
+            and bool(self.options)
+            and data is not None
+            and data.zone1_is_multicolour is not False
+        )
+
+    @property
+    def current_option(self) -> str | None:
+        """Return the colour, if it is one that was set from here."""
+        data = self.coordinator.data
+        if data is None or data.light_zone1_colour not in self.options:
+            return None
+        return data.light_zone1_colour
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the controller's own colour byte, which is not the byte used to set a colour."""
+        data = self.coordinator.data
+        raw = data.light_zone_colours_raw if data is not None else None
+        return {"controller_colour_code": raw[0]} if raw else {}
+
+    async def async_select_option(self, option: str) -> None:
+        """Set the light's colour or effect."""
+        if option not in self.options:
+            raise ValueError(f"Invalid option: {option}")
+        async with self.coordinator.async_session() as client:
+            await client.set_light_colour(option)
 
 
 _PAUSE_MINUTES = {

@@ -124,20 +124,28 @@ def available_light_colours(model: int | None) -> list[str]:
     return list(PER_MODEL_LIGHT_COLOURS.get(model, {}).keys())
 
 
-def resolve_light_colour(model: int | None, name: str) -> int | None:
-    """Map a colour/effect name to its per-model wire value (case-insensitive).
-
-    Returns None if the model is unknown or the name is not valid for it.
-    """
+def canonical_light_colour(model: int | None, name: str) -> str | None:
+    """Return the model's own spelling of a colour/effect name (case-insensitive), or None."""
     if model is None:
         return None
     table = PER_MODEL_LIGHT_COLOURS.get(model)
     if not table:
         return None
     if name in table:
-        return table[name]
+        return name
     lowered = name.strip().lower()
-    for key, value in table.items():
+    for key in table:
         if key.lower() == lowered:
-            return value
+            return key
     return None
+
+
+def resolve_light_colour(model: int | None, name: str) -> int | None:
+    """Map a colour/effect name to its per-model wire value (case-insensitive).
+
+    Returns None if the model is unknown or the name is not valid for it.
+    """
+    canonical = canonical_light_colour(model, name)
+    if canonical is None or model is None:
+        return None
+    return PER_MODEL_LIGHT_COLOURS[model][canonical]

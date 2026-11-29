@@ -172,56 +172,6 @@ All services are under the `astralpool_halo_cloud` domain and target one Halo de
 | `set_light_colour` | Set a light zone's colour/effect (colour-capable models only). An invalid name returns the valid options for your light model. | `colour` (model-specific name, e.g. "Blue", "Disco"), `zone` (0–3) |
 | `synchronise_light_colour` | Sync all zones to the given zone's colour. | `zone` (0–3) |
 
-## Recommended Dashboard
-
-This is a small Lovelace entities card for normal monitoring and careful manual control. Replace `halo_<SERIAL>` with your actual device prefix.
-
-```yaml
-type: entities
-title: Pool
-show_header_toggle: false
-entities:
-  - entity: binary_sensor.halo_<SERIAL>_cloud_connected
-    name: Cloud connected
-  - entity: switch.halo_<SERIAL>_stay_connected
-    name: Stay connected
-  - entity: sensor.halo_<SERIAL>_info_message
-    name: Info
-  - entity: sensor.halo_<SERIAL>_error_message
-    name: Error
-  - type: divider
-  - entity: select.halo_<SERIAL>_system_mode
-    name: System mode
-  - entity: sensor.halo_<SERIAL>_system_mode
-    name: Mode readback
-  - entity: select.halo_<SERIAL>_manual_pump_speed
-    name: Manual pump speed
-  - entity: sensor.halo_<SERIAL>_pump_speed
-    name: Current operating speed
-  - type: divider
-  - entity: sensor.halo_<SERIAL>_water_temperature
-    name: Water temperature
-  - entity: sensor.halo_<SERIAL>_ph
-    name: pH
-  - entity: sensor.halo_<SERIAL>_orp_measurement
-    name: ORP
-  - type: divider
-  - entity: binary_sensor.halo_<SERIAL>_heater_on
-    name: Heater on
-  - entity: sensor.halo_<SERIAL>_heater_water_temperature
-    name: Heater water temperature
-  - type: divider
-  - entity: number.halo_<SERIAL>_cloud_pause_duration
-    name: Cloud pause duration
-  - entity: button.halo_<SERIAL>_pause_cloud_connection
-    name: Pause cloud connection
-  - entity: button.halo_<SERIAL>_resume_cloud_connection
-    name: Resume cloud connection
-```
-
-> [!NOTE]
-> Some controls may be unavailable until the integration has received the first live payload and the controller has reported the relevant capability.
-
 ## Firmware Compatibility
 
 **Read this before installing.** **The minimum supported firmware is Halo Chlor `2.7`.** This fork reads the controller's daily acid dosing counter as millilitres, which is how firmware 2.7 and newer report it, and has no handling for older firmware. Check the version in the Firmware Version sensor, or in `buildinfo.pbver` from the cloud connect response.
@@ -404,23 +354,6 @@ The Python package contains lower-level local/LAN DTLS client code that can deri
 > The controller allows one cloud session at a time, and its cloud bridge can get stuck in an "unavailable" state after too many rapid reconnects or after fighting the vendor app for the slot. When that happens, sessions drop after a few seconds or the relay refuses to connect at all, and it does not recover on its own. Turn the controller off at the mains, wait about 30 seconds, then turn it back on. That clears it.
 >
 > While it is stuck, do not keep forcing reconnects and do not run the vendor app at the same time, as both make it worse. Use the Pause Cloud Connection button to back off until you can power-cycle.
-
-## Planned Features
-
-No promises and no timeline. These are the main known gaps:
-
-- Entity relevance smarts. Hide acid entities when the controller has no dosing hardware (`dosing_capable`), disable manual pump/mode controls while AI mode is active, and hide unconnected equipment (unenabled valves/GPOs) from the schedule view.
-- Discover real equipment during setup. Generate named entities for the valves/relays that are actually connected (using the controller's custom names) and support assigning them to rooms/areas.
-- FlexSettings (`0x006B`). The controller sends salt/mineral mode, a mineral-replace reminder date, and — on this firmware — an acid pump flow rate and daily acid dose limit (as float fields). Decoding the newer float layout is pending deeper firmware analysis.
-- Event/fault log (`0x025B`) as a "recent alerts" sensor.
-- Heater cooldown countdown sensor (`0x0450`), solar config/control (`0x04B1`), and other unextracted characteristics (equipment config v2, device profile, firmware update entity).
-- Pump speed and system mode write reliability. There is a known revert issue being investigated.
-- Local-mode / direct-controller bypass. Currently the integration is cloud-only via AstralPool's relay. A direct-WiFi or LAN-discovery path would survive cloud outages but is not implemented.
-- Optional logical child devices for pump, lights, valves, and other accessory groups, using Home Assistant `via_device` for better area targeting and dashboards.
-- Confirm on-demand connection against a real chlorinator, including whether frequent client-initiated disconnects affect the cloud relay.
-- An end-to-end test against a fake Halo cloud server. The tests fake the network client, so the real WebSocket client and protocol handling are only covered by the parser tests.
-- Broader hardware matrix testing. This has only been tested on one controller so far.
-- HACS default repository inclusion. For now it must be added as a custom repository.
 
 ## Troubleshooting and Bug Reports
 

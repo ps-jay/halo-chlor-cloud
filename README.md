@@ -30,7 +30,7 @@ Halo Chlor Cloud is an unofficial Home Assistant custom integration for AstralPo
 The integration exposes 134 Home Assistant entities (75 sensors, 46 binary sensors, 4 selects, 2 numbers, 6 buttons, 1 switch), and two `astralpool_halo_cloud.*` service calls.
 
 > [!NOTE]
-> In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.
+> All entities are enabled by default. Disable any you do not want from the device page.
 
 ### About this fork
 
@@ -136,7 +136,7 @@ These are the entities users actively interact with. Cloud-backed writes need a 
 
 ### Diagnostics
 
-These are intended for advanced troubleshooting (see the pre-release note above about default-enabled state).
+These are intended for advanced troubleshooting. Like every other entity, they are enabled by default.
 
 | Purpose | Entity keys |
 | --- | --- |

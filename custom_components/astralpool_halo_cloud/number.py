@@ -38,7 +38,6 @@ class HaloCloudTimeDriftThresholdNumber(HaloCloudEntity, NumberEntity):
     _attr_mode = NumberMode.BOX
     _attr_icon = "mdi:clock-edit-outline"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator: HaloCloudCoordinator) -> None:
         super().__init__(

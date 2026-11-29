@@ -16,6 +16,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .coordinator import HaloCloudCoordinator
 from .entity import HaloCloudEntity
+from .pychlorinator_cloud.websocket_client import STATE_CMD_ID
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -38,6 +39,11 @@ PUMP_SPEED_SELECT_DESCRIPTION = HaloSelectEntityDescription(
     name="Manual Pump Speed",
 )
 
+POOL_SPA_SELECT_DESCRIPTION = HaloSelectEntityDescription(
+    key="pool_spa_select",
+    name="Pool/Spa",
+)
+
 LIGHT_SELECT_DESCRIPTION = HaloSelectEntityDescription(
     key="light_mode_select",
     name="Light Mode",
@@ -58,6 +64,7 @@ async def async_setup_entry(
         [
             HaloModeSelect(coordinator),
             HaloPumpSpeedSelect(coordinator),
+            HaloPoolSpaSelect(coordinator),
             HaloActionSelect(coordinator, LIGHT_SELECT_DESCRIPTION),
             HaloConnectionPauseSelect(coordinator),
         ]
@@ -103,6 +110,52 @@ class HaloModeSelect(HaloCloudEntity, SelectEntity):
                 await client.set_mode_auto()
             else:
                 await client.set_mode_manual()
+
+
+class HaloPoolSpaSelect(HaloCloudEntity, SelectEntity):
+    """Switch between pool and spa.
+
+    The controller does this itself, and moves whatever valves it is wired to. The state comes
+    back in the controller's main state packet, which is the same flag the Spa Selected sensor
+    reads, so this shows what the controller reports rather than what was last asked for.
+    """
+
+    _attr_options = ["Pool", "Spa"]
+
+    def __init__(self, coordinator: HaloCloudCoordinator) -> None:
+        """Initialise the pool/spa selector."""
+        super().__init__(coordinator, POOL_SPA_SELECT_DESCRIPTION)
+
+    def _state_seen(self) -> bool:
+        """Whether the controller has reported its state at all.
+
+        The spa flag defaults to False, so without this the select would claim "Pool" before the
+        controller had said anything.
+        """
+        data = self.coordinator.data
+        return data is not None and STATE_CMD_ID in data.cmd_last_seen
+
+    @property
+    def available(self) -> bool:
+        """Only allow control while a session can be used, and once the state is known."""
+        return super().available and self.coordinator.controls_available and self._state_seen()
+
+    @property
+    def current_option(self) -> str | None:
+        """Return what the controller reports: Spa or Pool."""
+        if not self._state_seen():
+            return None
+        return "Spa" if self.coordinator.data.spa_selection else "Pool"
+
+    async def async_select_option(self, option: str) -> None:
+        """Ask the controller to switch to the pool or the spa."""
+        if option not in self._attr_options:
+            raise ValueError(f"Invalid option: {option}")
+        async with self.coordinator.async_session() as client:
+            if option == "Pool":
+                await client.select_pool()
+            else:
+                await client.select_spa()
 
 
 class HaloPumpSpeedSelect(HaloCloudEntity, SelectEntity):

@@ -1290,10 +1290,12 @@ class HaloWebSocketClient:
         self.data.pump_speed = "High"
 
     async def select_pool(self) -> None:
-        await self.send_action(7, b"")
+        """Select pool (action 7). The controller moves the valves; re-read state to see the result."""
+        await self.send_action(7, b"", refresh_cmd_ids=(STATE_CMD_ID,))
 
     async def select_spa(self) -> None:
-        await self.send_action(8, b"")
+        """Select spa (action 8). The controller moves the valves; re-read state to see the result."""
+        await self.send_action(8, b"", refresh_cmd_ids=(STATE_CMD_ID,))
 
     async def dismiss_info_message(self, message_code: int = 0) -> None:
         data = struct.pack("<H", message_code) if message_code else b""

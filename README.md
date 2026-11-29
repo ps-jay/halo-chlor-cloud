@@ -23,7 +23,7 @@
 
 Halo Chlor Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes 134 Home Assistant entities (75 sensors, 46 binary sensors, 4 selects, 2 numbers, 6 buttons, 1 switch), and two `astralpool_halo_cloud.*` service calls.
+The integration exposes 134 Home Assistant entities (75 sensors, 45 binary sensors, 5 selects, 2 numbers, 6 buttons, 1 switch), and two `astralpool_halo_cloud.*` service calls.
 
 > [!NOTE]
 > All entities are enabled by default. Disable any you do not want from the device page.
@@ -89,6 +89,7 @@ These are the entities users actively interact with. Cloud-backed writes need a 
 | Entity keys | Type | Stability |
 | --- | --- | --- |
 | `mode_select` | select | Experimental. `Auto -> On -> Auto` has been tested on one controller. Pump/system mode revert behavior is still under investigation. |
+| `pool_spa_select` | select | Experimental. Asks the controller to switch between pool and spa, and shows what it reports. The valves are moved by whatever the controller is wired to. Like the app, it only changes while the system mode is On; in Auto the controller chooses. |
 | `pump_speed_select` | select | Experimental. Manual `Low`, `Medium`, and `High` writes exist, but reliability is still under investigation. |
 | `light_mode_select` | select | Experimental, accessory-dependent. |
 | `connection_pause_select`, `connection_pause_minutes` | select, number | Local HA controls for temporarily releasing the cloud connection. Useful when opening the vendor app. |
@@ -123,7 +124,7 @@ These are the entities users actively interact with. Cloud-backed writes need a 
 | Purpose | Entity keys |
 | --- | --- |
 | Connection and pump | `connected`, `pump_operating`, `pump_priming` |
-| Cell and chemistry validity | `cell_operating`, `cell_disabled`, `cell_reversed`, `cell_reversing`, `chemistry_values_current`, `chemistry_values_valid` |
+| Cell and chemistry validity | `cell_operating`, `cell_disabled`, `cell_reversed`, `cell_reversing`, `chemistry_values_valid` |
 | Heater | `heater_on`, `heater_cooldown_active` |
 | Flow and salt | `no_flow`, `low_salt`, `high_salt` |
 | Operating states | `sanitising_active`, `filtering_only`, `sampling_active`, `sampling_only`, `standby`, `backwashing`, `spa_selection` |

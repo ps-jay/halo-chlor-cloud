@@ -177,6 +177,7 @@ OBSOLETE_ENTITY_KEY_SUFFIXES: tuple[str, ...] = (
     "_operating_days",  # 0x0259 correction -> cell_running_hours
     "_today_cell_runtime_minutes",  # 0x0259 correction -> filter_pump_minutes_today
     "_unknown_counter_a",  # 0x0259 correction (removed)
+    "_chemistry_values_current",  # was the pool/spa bit, now the Spa Selected sensor
     "_blade_mode_select",  # jets and blades removed
     "_jets_mode_select",
     "_gpo1_name",  # GPO support removed

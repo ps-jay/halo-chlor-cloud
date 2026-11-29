@@ -141,6 +141,7 @@ OBSOLETE = (
     "_operating_days",
     "_today_cell_runtime_minutes",
     "_unknown_counter_a",
+    "_chemistry_values_current",
     "_blade_mode_select",
     "_jets_mode_select",
     "_gpo1_name",

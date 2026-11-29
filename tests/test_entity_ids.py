@@ -21,6 +21,7 @@ PLATFORMS = ("sensor", "binary_sensor", "select", "number", "button", "switch")
 EXPECTED = {
     "ph_measurement": "sensor.halo_1234567_ph",
     "mode_select": "select.halo_1234567_system_mode",
+    "pool_spa_select": "select.halo_1234567_pool_spa",
     "connected": "binary_sensor.halo_1234567_cloud_connected",
     "pause_cloud_connection": "button.halo_1234567_pause_cloud_connection",
     "stay_connected_switch": "switch.halo_1234567_stay_connected",

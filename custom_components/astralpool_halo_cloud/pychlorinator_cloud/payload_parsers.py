@@ -88,9 +88,12 @@ SUBTEXT3_TIMER = {
 }
 
 # StateCharacteristic2.FlagsValues from the vendor app decompile.
-FLAG_PH_MEASUREMENT_VALID = 0x0001
+# Pool/spa. The vendor decompile names this bit PHMeasurementValid and puts SpaMode at 0x0004, but on
+# firmware 2.7 the 0x0004 bit never moved, and bit 0 flipped within 1-2 s of every pool/spa change
+# (touch screen, the app's cloud command, and the unit's own schedule): 6 transitions on one unit, in both
+# directions. The other bits are unchanged by the decompile.
+FLAG_SPA_SELECTED = 0x0001
 FLAG_FIRST_PH_RESULT_RECEIVED = 0x0002
-FLAG_SPA_MODE = 0x0004
 FLAG_PUMP_IS_PRIMING = 0x0008
 FLAG_PUMP_ON = 0x0010
 FLAG_CELL_ON = 0x0020
@@ -191,9 +194,8 @@ def _parse_state(data: bytes) -> dict[str, Any]:
     return {
         "type": "state",
         "flags_raw": flags,
-        "chemistry_values_current": bool(flags & FLAG_PH_MEASUREMENT_VALID),
         "chemistry_values_valid": bool(flags & FLAG_FIRST_PH_RESULT_RECEIVED),
-        "spa_mode": bool(flags & FLAG_SPA_MODE),
+        "spa_mode": bool(flags & FLAG_SPA_SELECTED),
         "pump_is_operating": bool(flags & FLAG_PUMP_ON),
         "cell_is_operating": bool(flags & FLAG_CELL_ON),
         "cell_is_reversed": bool(flags & FLAG_CELL_REVERSED),

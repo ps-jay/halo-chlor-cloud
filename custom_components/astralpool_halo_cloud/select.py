@@ -113,8 +113,7 @@ class HaloPumpSpeedSelect(HaloCloudEntity, SelectEntity):
     @property
     def available(self) -> bool:
         """Only allow control while the cloud session is actively connected."""
-        data = self.coordinator.data
-        return super().available and self.coordinator.controls_available and data is not None and data.pump_speed in self._attr_options
+        return super().available and self.coordinator.controls_available and self.current_option is not None
 
     def __init__(self, coordinator: HaloCloudCoordinator) -> None:
         """Initialise the pump-speed selector."""
@@ -122,10 +121,19 @@ class HaloPumpSpeedSelect(HaloCloudEntity, SelectEntity):
 
     @property
     def current_option(self) -> str | None:
-        """Return the current manual pump-speed selection when known."""
+        """Return the manual pump speed: the speed the pump is running in On, else the stored setting.
+
+        In On mode the pump runs at the manual speed, and the controller reports the speed it is
+        running (0x00CA) straight after every write and mode change. The stored setting (0x0324 sub 3)
+        does not always follow: it stayed Low for minutes while the pump ran on High. So while the
+        pump is running in On, show the live speed. In Auto or Off nothing is running at the manual
+        speed, so show the stored setting, which is the best the controller gives us.
+        """
         data = self.coordinator.data
         if data is None:
             return None
+        if data.mode == "On" and data.pump_is_operating and data.current_operating_speed in self._attr_options:
+            return data.current_operating_speed
         if data.pump_speed in self._attr_options:
             return data.pump_speed
         return None

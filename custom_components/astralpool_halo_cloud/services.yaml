@@ -10,7 +10,7 @@ set_light_colour:
     device_id:
       name: Device
       description: >-
-        The AstralPool Halo Cloud controller to target. Optional if you have
+        The Halo Chlor Cloud controller to target. Optional if you have
         only one configured.
       selector:
         device:
@@ -40,7 +40,7 @@ synchronise_light_colour:
     device_id:
       name: Device
       description: >-
-        The AstralPool Halo Cloud controller to target. Optional if you have
+        The Halo Chlor Cloud controller to target. Optional if you have
         only one configured.
       selector:
         device:

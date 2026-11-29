@@ -1,4 +1,4 @@
-"""Config flow for the AstralPool Halo Cloud integration.
+"""Config flow for the Halo Chlor Cloud integration.
 
 Setup asks for the controller's cloud credentials (serial number, username and
 generated password), checks them against the cloud, then lets the user choose
@@ -77,8 +77,8 @@ async def _async_check_login(serial_number: str, username: str, password: str) -
     return None
 
 
-class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
-    """Handle a config flow for AstralPool Halo Cloud."""
+class HaloChlorCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
+    """Handle a config flow for Halo Chlor Cloud."""
 
     VERSION = 1
 
@@ -94,9 +94,9 @@ class AstralPoolHaloCloudConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(
         config_entry: config_entries.ConfigEntry,
-    ) -> AstralPoolHaloCloudOptionsFlow:
+    ) -> HaloChlorCloudOptionsFlow:
         """Return the options flow handler."""
-        return AstralPoolHaloCloudOptionsFlow()
+        return HaloChlorCloudOptionsFlow()
 
     async def async_step_user(self, user_input: dict[str, str] | None = None) -> ConfigFlowResult:
         """Ask for the controller's cloud credentials and check them by logging in."""
@@ -227,8 +227,8 @@ def _number(minimum: int, maximum: int, step: int, unit: str) -> Any:
     )
 
 
-class AstralPoolHaloCloudOptionsFlow(config_entries.OptionsFlow):
-    """Connection options for AstralPool Halo Cloud."""
+class HaloChlorCloudOptionsFlow(config_entries.OptionsFlow):
+    """Connection options for Halo Chlor Cloud."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Edit how the integration holds the cloud session."""

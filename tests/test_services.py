@@ -108,7 +108,7 @@ async def test_with_one_chlorinator_no_target_is_needed(hass, setup_integration)
 async def test_with_two_chlorinators_a_target_is_required(hass, setup_integration):
     first, second, *_ = await _two_entries(hass, setup_integration)
 
-    with pytest.raises(HomeAssistantError, match="Target an AstralPool Halo Cloud device"):
+    with pytest.raises(HomeAssistantError, match="Target a Halo Chlor Cloud device"):
         await _call(hass, "synchronise_light_colour")
     assert not _client(hass, first).sent and not _client(hass, second).sent
 

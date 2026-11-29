@@ -1,4 +1,4 @@
-"""Coordinator for the AstralPool Halo Cloud integration."""
+"""Coordinator for the Halo Chlor Cloud integration."""
 
 from __future__ import annotations
 
@@ -252,7 +252,7 @@ class HaloCloudCoordinator(DataUpdateCoordinator[ChlorinatorLiveData]):
             serial = self._entry.data.get(CONF_SERIAL_NUMBER) or self._entry.unique_id or "unknown"
             persistent_notification.async_create(
                 self.hass,
-                title="AstralPool Halo Cloud unreachable",
+                title="Halo Chlor Cloud unreachable",
                 message=(
                     "Home Assistant cannot maintain a connection to your "
                     f"AstralPool Halo chlorinator (serial {serial}) via the "

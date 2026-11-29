@@ -1,7 +1,7 @@
 # Default-disabled entities
 
 These entities are the curated **long-term default-disabled** set for the
-AstralPool Halo Cloud integration — mostly per-flag diagnostic binary sensors,
+Halo Chlor Cloud integration — mostly per-flag diagnostic binary sensors,
 raw setpoint read-backs, and duplicate/low-value diagnostics that would clutter
 a normal user's device page.
 

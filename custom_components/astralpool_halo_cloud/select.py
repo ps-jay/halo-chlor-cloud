@@ -260,10 +260,11 @@ class HaloLightColourSelect(HaloCloudEntity, SelectEntity):
     """Choose the pool light's colour or effect.
 
     The names on offer depend on the light model the controller reports, so there are none until
-    it has. The controller reports the current colour in a numbering that differs from the one
-    used to set it, and that table is not known. So the current colour is shown only once it
-    matches a colour set from here; until then (after a restart, or a colour chosen in the vendor
-    app) it reads unknown, and `controller_colour_code` carries the controller's own byte.
+    it has. An SLX/FLX reports a colour with the number it is set with, so the current colour is
+    read straight from that, including after a restart or a change in the vendor app. For any
+    other model the numbering is unchecked, so the current colour is shown only once it matches a
+    colour set from here, and otherwise reads unknown. `controller_colour_code` carries the
+    controller's own number either way.
     """
 
     def __init__(self, coordinator: HaloCloudCoordinator) -> None:

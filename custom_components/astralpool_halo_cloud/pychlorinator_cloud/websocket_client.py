@@ -32,7 +32,13 @@ from .exceptions import (
     SignallingError,
     SignallingUnavailableError,
 )
-from .light_colours import available_light_colours, canonical_light_colour, resolve_light_colour
+from .light_colours import (
+    REPORTED_CODE_IS_WRITE_VALUE,
+    available_light_colours,
+    canonical_light_colour,
+    reported_light_colour,
+    resolve_light_colour,
+)
 from .payload_parsers import parse_data_payload
 from .signalling import map_signalling_failure
 
@@ -197,9 +203,9 @@ class ChlorinatorLiveData:
     light_zone2_active_source: str | None = None
     light_zone3_active_source: str | None = None
     light_zone4_active_source: str | None = None
-    # The colour byte per zone as the controller reports it in 0x012C. It is not the byte that
-    # set_light_colour sends (see light_colours.py), so it only becomes a name once that colour
-    # has been set from here and the controller's byte for it seen (light_zone1_colour).
+    # The colour byte per zone as the controller reports it in 0x012C. For a model checked to report
+    # the number it is set with this names the colour at once; for any other model it only becomes
+    # a name once that colour has been set from here and the byte seen (light_zone1_colour).
     light_zone_colours_raw: list[int] | None = None
     light_zone1_colour: str | None = None
     lighting_enabled: bool | None = None
@@ -1229,17 +1235,24 @@ class HaloWebSocketClient:
         await self._refresh_characteristics(LIGHT_STATE_CMD_ID)
 
     def _update_light_colour(self) -> None:
-        """Learn the controller's byte for the colour just set, then name the current colour.
+        """Name the current colour from the byte the controller reports.
 
-        The controller reports colours in a different numbering from the one used to set them, and
-        that table is not known. So the first time each colour is set from here, the byte the
-        controller reports for it is remembered. A colour never set from here (or changed in the
-        vendor app to one not yet seen) stays unnamed (None) instead of being guessed.
+        For a model checked to report the number the colour is set with (see light_colours.py) the
+        name comes straight from that table. For any other model the numbering may differ and its
+        table is not known, so the first time each colour is set from here, the byte the controller
+        reports for it is remembered. A colour never set from here (or changed in the vendor app to
+        one not yet seen) stays unnamed (None) instead of being guessed.
         """
         model = self.data.lighting_model
         raw = self.data.light_zone_colours_raw
+        if model is None or not raw:
+            self.data.light_zone1_colour = None
+            return
+        if model in REPORTED_CODE_IS_WRITE_VALUE:
+            self.data.light_zone1_colour = reported_light_colour(model, raw[0])
+            return
         pending = self._pending_light_colour
-        if pending is not None and model is not None and raw is not None:
+        if pending is not None:
             zone, name, before, deadline = pending
             if time.monotonic() > deadline:
                 self._pending_light_colour = None
@@ -1250,10 +1263,7 @@ class HaloWebSocketClient:
                 if reported != before or self._learned_light_colours.get((model, reported)) == name:
                     self._learned_light_colours[(model, reported)] = name
                     self._pending_light_colour = None
-        if model is None or not raw:
-            self.data.light_zone1_colour = None
-        else:
-            self.data.light_zone1_colour = self._learned_light_colours.get((model, raw[0]))
+        self.data.light_zone1_colour = self._learned_light_colours.get((model, raw[0]))
 
     async def set_light_colour(self, colour: str, zone: int = 0) -> None:
         """Set a lighting zone's colour/effect (SetZoneColour, action 5).
@@ -1273,7 +1283,7 @@ class HaloWebSocketClient:
         raw = self.data.light_zone_colours_raw or []
         before = raw[zone] if zone < len(raw) else None
         canonical = canonical_light_colour(self.data.lighting_model, colour)
-        if canonical is not None:
+        if canonical is not None and self.data.lighting_model not in REPORTED_CODE_IS_WRITE_VALUE:
             self._pending_light_colour = (zone, canonical, before, time.monotonic() + _LIGHT_COLOUR_LEARN_SECONDS)
         try:
             await self._send_padded_write(

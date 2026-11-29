@@ -1,4 +1,4 @@
-"""Binary sensor platform for the AstralPool Halo Cloud integration."""
+"""Binary sensor platform for the Halo Chlor Cloud integration."""
 
 from __future__ import annotations
 
@@ -452,7 +452,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up AstralPool Halo Cloud binary sensors."""
+    """Set up Halo Chlor Cloud binary sensors."""
     coordinator: HaloCloudCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(HaloCloudBinarySensor(coordinator, description) for description in BINARY_SENSOR_DESCRIPTIONS)
 

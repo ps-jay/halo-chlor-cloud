@@ -1,4 +1,4 @@
-# AstralPool Halo Cloud
+# Halo Chlor Cloud
 
 <!-- markdownlint-disable MD013 MD028 MD033 -->
 
@@ -11,15 +11,7 @@
 >
 > **This fork requires Halo Chlor firmware `2.7` or newer.** The controller reports its version in `buildinfo.pbver` during cloud connection, and the Firmware Version sensor shows it. Older firmware is not supported. Controller variants, regions, and accessory combinations are untested. See [Firmware Compatibility](#firmware-compatibility).
 >
-> **If your firmware allows it, a BLE-based integration is the better choice.** The cloud path is contended, brittle, depends on internet access, and depends on Astral's servers. The vendor backend appears to allow very limited simultaneous sessions. Firmware `2.7` and newer, which this fork requires, blocks third-party BLE pairing (see [Firmware Compatibility](#firmware-compatibility)), so the cloud is the only route there.
->
-> **DO NOT run this integration and a BLE integration against the same chlorinator at the same time. Pick one.** Running both can cause cloud disconnects, BLE pairing failures, and unpredictable controller state.
->
 > This project is not affiliated with AstralPool, Astral, Fluidra, or Astral Labs. Astral can change the backend or device protocol at any time and this may stop working.
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/ps-jay/halo-chlor-cloud/main/brand/logo.png" alt="AstralPool Halo Cloud logo" width="540">
-</p>
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz/)
 [![Home Assistant Custom Integration](https://img.shields.io/badge/Home%20Assistant-Custom%20Integration-41BDF5.svg)](https://www.home-assistant.io/)
@@ -29,12 +21,12 @@
 
 ## What It Does
 
-AstralPool Halo Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
+Halo Chlor Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
 The integration exposes 134 Home Assistant entities (75 sensors, 46 binary sensors, 4 selects, 2 numbers, 6 buttons, 1 switch), and two `astralpool_halo_cloud.*` service calls.
 
 > [!NOTE]
-> In this pre-release build **all entities are enabled by default** to make the full surface easy to review while testing. A curated long-term default-disabled set (mostly per-flag diagnostics and raw read-backs) is documented in `docs/DEFAULT_DISABLED_ENTITIES.md` and will be restored before a stable release. Disable any you do not want from the device page in the meantime.
+> All entities are enabled by default. Disable any you do not want from the device page.
 
 ### About this fork
 
@@ -88,7 +80,7 @@ button.halo_<SERIAL>_pause_cloud_connection   key: pause_cloud_connection
 switch.halo_<SERIAL>_stay_connected           key: stay_connected_switch
 ```
 
-To find an entity's ID, open **Settings → Devices & services → AstralPool Halo Cloud** and select the device. If you rename the device the prefix changes, and an entity that already has an ID in your registry keeps it.
+To find an entity's ID, open **Settings → Devices & services → Halo Chlor Cloud** and select the device. If you rename the device the prefix changes, and an entity that already has an ID in your registry keeps it.
 
 ### System Control Writes
 
@@ -140,7 +132,7 @@ These are the entities users actively interact with. Cloud-backed writes need a 
 
 ### Diagnostics
 
-These are intended for advanced troubleshooting (see the pre-release note above about default-enabled state).
+These are intended for advanced troubleshooting. Like every other entity, they are enabled by default.
 
 | Purpose | Entity keys |
 | --- | --- |
@@ -179,56 +171,6 @@ All services are under the `astralpool_halo_cloud` domain and target one Halo de
 | --- | --- | --- |
 | `set_light_colour` | Set a light zone's colour/effect (colour-capable models only). An invalid name returns the valid options for your light model. | `colour` (model-specific name, e.g. "Blue", "Disco"), `zone` (0–3) |
 | `synchronise_light_colour` | Sync all zones to the given zone's colour. | `zone` (0–3) |
-
-## Recommended Dashboard
-
-This is a small Lovelace entities card for normal monitoring and careful manual control. Replace `halo_<SERIAL>` with your actual device prefix.
-
-```yaml
-type: entities
-title: Pool
-show_header_toggle: false
-entities:
-  - entity: binary_sensor.halo_<SERIAL>_cloud_connected
-    name: Cloud connected
-  - entity: switch.halo_<SERIAL>_stay_connected
-    name: Stay connected
-  - entity: sensor.halo_<SERIAL>_info_message
-    name: Info
-  - entity: sensor.halo_<SERIAL>_error_message
-    name: Error
-  - type: divider
-  - entity: select.halo_<SERIAL>_system_mode
-    name: System mode
-  - entity: sensor.halo_<SERIAL>_system_mode
-    name: Mode readback
-  - entity: select.halo_<SERIAL>_manual_pump_speed
-    name: Manual pump speed
-  - entity: sensor.halo_<SERIAL>_pump_speed
-    name: Current operating speed
-  - type: divider
-  - entity: sensor.halo_<SERIAL>_water_temperature
-    name: Water temperature
-  - entity: sensor.halo_<SERIAL>_ph
-    name: pH
-  - entity: sensor.halo_<SERIAL>_orp_measurement
-    name: ORP
-  - type: divider
-  - entity: binary_sensor.halo_<SERIAL>_heater_on
-    name: Heater on
-  - entity: sensor.halo_<SERIAL>_heater_water_temperature
-    name: Heater water temperature
-  - type: divider
-  - entity: number.halo_<SERIAL>_cloud_pause_duration
-    name: Cloud pause duration
-  - entity: button.halo_<SERIAL>_pause_cloud_connection
-    name: Pause cloud connection
-  - entity: button.halo_<SERIAL>_resume_cloud_connection
-    name: Resume cloud connection
-```
-
-> [!NOTE]
-> Some controls may be unavailable until the integration has received the first live payload and the controller has reported the relevant capability.
 
 ## Firmware Compatibility
 
@@ -291,7 +233,7 @@ By default the integration holds one cloud session open permanently. The cloud a
 
 **On-demand mode** avoids this. Home Assistant connects only when it has something to do, then releases the chlorinator so the vendor app can use it.
 
-Enable it under **Settings → Devices & Services → AstralPool Halo Cloud → Configure**:
+Enable it under **Settings → Devices & Services → Halo Chlor Cloud → Configure**:
 
 | Option | Default | Meaning |
 | --- | --- | --- |
@@ -350,7 +292,7 @@ You read them from the official Android app (see [Extracting the credentials fro
    ```
 
 4. Set the repository type to **Integration**.
-5. Search HACS integrations for **AstralPool Halo Cloud**.
+5. Search HACS integrations for **Halo Chlor Cloud**.
 6. Install it.
 7. Restart Home Assistant before adding or reloading the integration.
 
@@ -358,7 +300,7 @@ You read them from the official Android app (see [Extracting the credentials fro
 
 1. Get your serial number, username and password (see [Extracting the credentials from the official app](#extracting-the-credentials-from-the-official-app)).
 2. In Home Assistant, go to **Settings → Devices & Services**.
-3. Choose **Add Integration** and search for **AstralPool Halo Cloud**.
+3. Choose **Add Integration** and search for **Halo Chlor Cloud**.
 4. Paste the serial number, username and password. Home Assistant checks them by logging in to the cloud with them and then disconnecting, so **close the Halo Chlor Go app first**: the chlorinator allows only one cloud session at a time. If the login fails, the form tells you why (see the troubleshooting table below) and keeps what you typed.
 5. Choose the Home Assistant device name and optional area.
 6. Home Assistant creates the entities and opens the cloud session.
@@ -379,7 +321,7 @@ After setup:
 
 | Symptom | Likely cause | What to try |
 | --- | --- | --- |
-| `AstralPool Halo Cloud unreachable` notification appears, sessions die after 5 to 30 seconds, controls go unavailable | The AstralPool cloud relay (`*.connectmypool.com.au`) is degraded, or the controller's cloud bridge is stuck | First check whether it is a server problem: open the official **AstralPool Halo Chlor** app and try to connect. If the official app also cannot hold a connection (or only Bluetooth works), the cloud relay or the controller bridge is unhealthy. The integration keeps retrying with backoff. If this goes on for a while and the official app also fails, the controller's cloud bridge has likely got stuck in an "unavailable" state that does **not** clear by itself. Turn the controller off at the mains, wait about 30 seconds, then turn it back on. See the power-cycle warning below. |
+| `Halo Chlor Cloud unreachable` notification appears, sessions die after 5 to 30 seconds, controls go unavailable | The AstralPool cloud relay (`*.connectmypool.com.au`) is degraded, or the controller's cloud bridge is stuck | First check whether it is a server problem: open the official **AstralPool Halo Chlor** app and try to connect. If the official app also cannot hold a connection (or only Bluetooth works), the cloud relay or the controller bridge is unhealthy. The integration keeps retrying with backoff. If this goes on for a while and the official app also fails, the controller's cloud bridge has likely got stuck in an "unavailable" state that does **not** clear by itself. Turn the controller off at the mains, wait about 30 seconds, then turn it back on. See the power-cycle warning below. |
 | Cloud connection fails or disconnects | Vendor app or another integration owns the cloud session | Close the vendor app. Stop any BLE/cloud integration using the same controller. |
 | Setup says the username or password was rejected (`invalid_auth`) | The cloud does not accept that username and password for this serial number | Read them again from the app, and check the password is the full 64 characters. Re-pairing in the app can change them. |
 | Setup says the chlorinator is in use (`busy`) | The Halo Chlor Go app, or another client, holds the single cloud session | Close the app and try again. |
@@ -412,23 +354,6 @@ The Python package contains lower-level local/LAN DTLS client code that can deri
 > The controller allows one cloud session at a time, and its cloud bridge can get stuck in an "unavailable" state after too many rapid reconnects or after fighting the vendor app for the slot. When that happens, sessions drop after a few seconds or the relay refuses to connect at all, and it does not recover on its own. Turn the controller off at the mains, wait about 30 seconds, then turn it back on. That clears it.
 >
 > While it is stuck, do not keep forcing reconnects and do not run the vendor app at the same time, as both make it worse. Use the Pause Cloud Connection button to back off until you can power-cycle.
-
-## Planned Features
-
-No promises and no timeline. These are the main known gaps:
-
-- Entity relevance smarts. Hide acid entities when the controller has no dosing hardware (`dosing_capable`), disable manual pump/mode controls while AI mode is active, and hide unconnected equipment (unenabled valves/GPOs) from the schedule view.
-- Discover real equipment during setup. Generate named entities for the valves/relays that are actually connected (using the controller's custom names) and support assigning them to rooms/areas.
-- FlexSettings (`0x006B`). The controller sends salt/mineral mode, a mineral-replace reminder date, and — on this firmware — an acid pump flow rate and daily acid dose limit (as float fields). Decoding the newer float layout is pending deeper firmware analysis.
-- Event/fault log (`0x025B`) as a "recent alerts" sensor.
-- Heater cooldown countdown sensor (`0x0450`), solar config/control (`0x04B1`), and other unextracted characteristics (equipment config v2, device profile, firmware update entity).
-- Pump speed and system mode write reliability. There is a known revert issue being investigated.
-- Local-mode / direct-controller bypass. Currently the integration is cloud-only via AstralPool's relay. A direct-WiFi or LAN-discovery path would survive cloud outages but is not implemented.
-- Optional logical child devices for pump, lights, valves, and other accessory groups, using Home Assistant `via_device` for better area targeting and dashboards.
-- Confirm on-demand connection against a real chlorinator, including whether frequent client-initiated disconnects affect the cloud relay.
-- An end-to-end test against a fake Halo cloud server. The tests fake the network client, so the real WebSocket client and protocol handling are only covered by the parser tests.
-- Broader hardware matrix testing. This has only been tested on one controller so far.
-- HACS default repository inclusion. For now it must be added as a custom repository.
 
 ## Troubleshooting and Bug Reports
 

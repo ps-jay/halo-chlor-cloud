@@ -1,4 +1,4 @@
-"""The AstralPool Halo Cloud integration."""
+"""The Halo Chlor Cloud integration."""
 
 from __future__ import annotations
 
@@ -104,12 +104,12 @@ def _resolve_service_coordinator(hass: HomeAssistant, call: ServiceCall) -> Halo
         ]
         if len(coordinators) == 1:
             return coordinators[0]
-        raise HomeAssistantError("Target exactly one AstralPool Halo Cloud device")
+        raise HomeAssistantError("Target exactly one Halo Chlor Cloud device")
 
     coordinators = list(hass.data.get(DOMAIN, {}).values())
     if len(coordinators) == 1:
         return coordinators[0]
-    raise HomeAssistantError("Target an AstralPool Halo Cloud device")
+    raise HomeAssistantError("Target a Halo Chlor Cloud device")
 
 
 async def _async_handle_set_light_colour(hass: HomeAssistant, call: ServiceCall) -> None:
@@ -237,7 +237,7 @@ def _async_purge_obsolete_entities(hass: HomeAssistant, entry: ConfigEntry) -> N
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up AstralPool Halo Cloud from a config entry."""
+    """Set up Halo Chlor Cloud from a config entry."""
     coordinator = HaloCloudCoordinator(hass, entry)
 
     async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -268,7 +268,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Unload an AstralPool Halo Cloud config entry."""
+    """Unload a Halo Chlor Cloud config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if not unload_ok:
         return False

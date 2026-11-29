@@ -1,4 +1,4 @@
-"""Select platform for the AstralPool Halo Cloud integration."""
+"""Select platform for the Halo Chlor Cloud integration."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up AstralPool Halo Cloud select entities."""
+    """Set up Halo Chlor Cloud select entities."""
     coordinator: HaloCloudCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
         [

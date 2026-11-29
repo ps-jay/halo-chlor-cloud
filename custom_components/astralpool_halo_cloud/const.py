@@ -1,4 +1,4 @@
-"""Constants for the AstralPool Halo Cloud integration."""
+"""Constants for the Halo Chlor Cloud integration."""
 
 from __future__ import annotations
 

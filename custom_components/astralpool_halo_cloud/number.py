@@ -1,4 +1,4 @@
-"""Number platform for the AstralPool Halo Cloud integration."""
+"""Number platform for the Halo Chlor Cloud integration."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up AstralPool Halo Cloud number entities."""
+    """Set up Halo Chlor Cloud number entities."""
     coordinator: HaloCloudCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
         [
@@ -38,7 +38,6 @@ class HaloCloudTimeDriftThresholdNumber(HaloCloudEntity, NumberEntity):
     _attr_mode = NumberMode.BOX
     _attr_icon = "mdi:clock-edit-outline"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
-    _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator: HaloCloudCoordinator) -> None:
         super().__init__(

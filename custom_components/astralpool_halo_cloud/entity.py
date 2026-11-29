@@ -1,4 +1,4 @@
-"""Base entities for the AstralPool Halo Cloud integration."""
+"""Base entities for the Halo Chlor Cloud integration."""
 
 from __future__ import annotations
 

@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Set up AstralPool Halo Cloud",
+        "title": "Set up Halo Chlor Cloud",
         "description": "Enter the controller's cloud credentials: its serial number, username and generated password. Firmware 2.7 and newer blocks third-party Bluetooth pairing, so read them from the official Halo Chlor Go app (the README explains how). They are checked by logging in to the cloud, which the chlorinator allows only one app to do at a time, so close the Halo Chlor Go app first.",
         "data": {
           "serial_number": "Serial Number",
@@ -19,7 +19,7 @@
         }
       },
       "reauth_confirm": {
-        "title": "Re-authenticate AstralPool Halo Cloud",
+        "title": "Re-authenticate Halo Chlor Cloud",
         "description": "The cloud no longer accepts the saved username and password for {name} (serial number {serial_number}). Read the current ones from the Halo Chlor Go app and enter them here.",
         "data": {
           "username": "Username",

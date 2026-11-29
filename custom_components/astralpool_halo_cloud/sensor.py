@@ -1,4 +1,4 @@
-"""Sensor platform for the AstralPool Halo Cloud integration."""
+"""Sensor platform for the Halo Chlor Cloud integration."""
 
 from __future__ import annotations
 
@@ -451,7 +451,7 @@ def _valve_display_name(data: ChlorinatorLiveData, slot: int) -> str | None:
 
 
 def _equipment_name_description(slot: int) -> HaloSensorEntityDescription:
-    """Build a default-disabled diagnostic valve-name sensor."""
+    """Build a diagnostic valve-name sensor."""
     return HaloSensorEntityDescription(
         key=f"valve{slot}_name",
         name=f"Valve{slot} Name",
@@ -512,7 +512,7 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         value_fn=lambda data: data.current_operating_speed,
         attributes_fn=_pump_speed_attributes,
     ),
-    # Diagnostic surfaces for the underlying values (default-disabled).
+    # Diagnostic surfaces for the underlying values.
     HaloSensorEntityDescription(
         key="pump_speed",
         name="Manual Pump Speed (diagnostic)",
@@ -900,7 +900,6 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
-        entity_registry_enabled_default=True,
         restore_on_startup=False,
         value_fn=lambda data: data.wifi_rssi_dbm,
     ),
@@ -1168,7 +1167,7 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up AstralPool Halo Cloud sensors."""
+    """Set up Halo Chlor Cloud sensors."""
     coordinator: HaloCloudCoordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities(
         (

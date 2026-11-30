@@ -313,9 +313,11 @@ POST_ACTION_REFRESH_CMD_IDS = (STATE_CMD_ID, 0x0324, MAINTENANCE_STATE_CMD_ID)
 # Startup-refresh cmd sets are split into two tiers.
 #
 # MANDATORY: entity-availability gates. These must fire immediately on every
-# successful cloud connect, including quiet reconnects. Astral signalling
-# sessions often last only 15-25s, so delaying these reads can leave all v2
-# entities unavailable for the entire session.
+# successful cloud connect, including quiet reconnects. A session can end at
+# any time, so delaying these reads can leave all v2 entities unavailable for
+# much of it. Sessions were seen lasting only 15-25s in July 2026. On a real
+# unit in November 2026 they ran about 22 minutes (the shortest 4 to 9
+# minutes), with a reconnect after about 16-18s.
 #
 # SETTLED_OPTIONAL: low-priority reads that can wait behind the mandatory tier.
 # These populate statistics, watermarks, board temperature, and timer metadata.
@@ -747,8 +749,8 @@ class HaloWebSocketClient:
         sentinel for its own UI state. The sentinel is recognised
         asynchronously by the receive loop (see _update_data), which sets
         ``data.logical_connection_established`` for diagnostics. Returning the
-        two reads promptly preserves the quiet-reconnect fast path (Astral
-        sessions can last only 15-25s, so mandatory reads must not wait).
+        two reads promptly preserves the quiet-reconnect fast path (a session
+        can end at any time, so mandatory reads must not wait).
 
         A prior (2026-05-21) attempt sent these synchronously inside connect()
         and caused connectresp timeouts; this runs in the background

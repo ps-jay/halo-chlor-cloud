@@ -1605,6 +1605,13 @@ class HaloWebSocketClient:
             current_speed = "Priming"
         elif self.data.mode == "Auto" and self.data.ai_mode_active and self.data.pump_is_operating:
             current_speed = "AI"
+        elif self.data.mode == "On" and self.data.pump_is_operating and self.data.timer_pump_speed in {"Low", "Medium", "High"}:
+            # In On mode with the pump running, 0x00CA is the speed it is running, with or without
+            # a timer profile. It matched the pump's power draw in every window checked on a real
+            # unit. It is stale while the system is off or stopping, so it is only used here. It
+            # comes before the LowSpeedNoChlorinating message below: that message showed for about a
+            # second as a Medium pump started, and the pump drew Medium power throughout.
+            current_speed = self.data.timer_pump_speed
         elif self.data.info_message == "LowSpeedNoChlorinating":
             current_speed = "Low"
         elif (
@@ -1727,11 +1734,8 @@ class HaloWebSocketClient:
                 self.data.mode = "Auto"
             self.data.pump_is_operating = info_code not in (0, 5, None)
 
-            # When the controller explicitly reports LowSpeedNoChlorinating,
-            # trust that as a real live low-speed state and let the manual
-            # speed surface follow it unless later confirmed otherwise.
-            if info_code == 15:
-                self.data.pump_speed = "Low"
+            # LowSpeedNoChlorinating is not written into the manual speed: it showed for about a
+            # second as a Medium pump started, and writing it left the speed at Low for good.
 
             self._recompute_current_operating_speed()
 

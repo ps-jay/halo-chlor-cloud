@@ -61,14 +61,51 @@ async def test_it_follows_the_live_speed_when_it_changes(hass, setup_integration
     assert hass.states.get(SELECT).state == "High"
 
 
-@pytest.mark.parametrize("mode", ["Auto", "Off"])
-async def test_outside_on_mode_it_shows_the_stored_setting(hass, setup_integration, mode):
-    """In Auto the pump runs at whatever AI mode or the timer picks, which is not the manual speed."""
+async def test_it_offers_off_and_the_three_speeds(hass, setup_integration):
     await setup_integration(ON_DEMAND)
-    _report(hass, mode=mode, pump_is_operating=True, pump_speed="High", current_operating_speed="Low")
+    _report(hass, mode="On", pump_is_operating=True, pump_speed="Low", current_operating_speed="Low")
     await hass.async_block_till_done()
 
-    assert hass.states.get(SELECT).state == "High"
+    assert hass.states.get(SELECT).attributes["options"] == ["Off", "Low", "Medium", "High"]
+
+
+async def test_with_the_system_off_it_shows_off(hass, setup_integration):
+    """The touchscreen shows no pump speed while the system is off, so the stored setting is not shown."""
+    await setup_integration(ON_DEMAND)
+    _report(hass, mode="Off", pump_is_operating=False, pump_speed="High", current_operating_speed="Low")
+    await hass.async_block_till_done()
+
+    assert hass.states.get(SELECT).state == "Off"
+
+
+async def test_in_auto_it_is_unknown_but_still_available(hass, setup_integration):
+    """In Auto the pump runs at whatever AI mode or the timer picks, which none of the options describe."""
+    await setup_integration(ON_DEMAND)
+    _report(hass, mode="Auto", pump_is_operating=True, pump_speed="High", current_operating_speed="Low")
+    await hass.async_block_till_done()
+
+    assert hass.states.get(SELECT).state == "unknown"
+
+
+async def test_choosing_off_turns_the_system_off(hass, setup_integration):
+    entry = await setup_integration(ON_DEMAND)
+    _report(hass, mode="On", pump_is_operating=True, pump_speed="Low", current_operating_speed="Low")
+    client = hass.data[DOMAIN][entry.entry_id].client
+
+    await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": "Off"}, blocking=True)
+
+    assert [name for name, _, _ in client.sent] == ["set_mode_off"]
+
+
+@pytest.mark.parametrize("mode", ["Off", "Auto"])
+async def test_choosing_a_speed_from_off_or_auto_sets_it(hass, setup_integration, mode):
+    entry = await setup_integration(ON_DEMAND)
+    _report(hass, mode=mode, pump_is_operating=False, pump_speed="Low")
+    client = hass.data[DOMAIN][entry.entry_id].client
+
+    await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": "Medium"}, blocking=True)
+
+    assert [name for name, _, _ in client.sent] == ["set_pump_speed_medium"]
 
 
 @pytest.mark.parametrize("running", [False, True])

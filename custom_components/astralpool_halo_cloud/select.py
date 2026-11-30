@@ -176,9 +176,15 @@ class HaloPoolSpaSelect(HaloCloudEntity, SelectEntity):
 
 
 class HaloPumpSpeedSelect(HaloCloudEntity, SelectEntity):
-    """Representation of the Halo manual pump speed selector."""
+    """Representation of the Halo manual pump speed selector.
 
-    _attr_options = ["Low", "Medium", "High"]
+    "Off" is the system mode Off, as on the touchscreen, which shows no pump speed while the system
+    is off. Choosing it does what the System Mode select's Off does. Choosing a speed puts the
+    system in On at that speed, as before.
+    """
+
+    _SPEEDS = ("Low", "Medium", "High")
+    _attr_options = ["Off", *_SPEEDS]
 
     @property
     def available(self) -> bool:
@@ -199,29 +205,38 @@ class HaloPumpSpeedSelect(HaloCloudEntity, SelectEntity):
 
     @property
     def current_option(self) -> str | None:
-        """Return the manual pump speed: the speed the pump is running in On, else the stored setting.
+        """Return Off, or the manual pump speed, or None when neither applies.
+
+        With the system Off, it is Off. In Auto the pump runs at whatever AI mode or the timer
+        picks, which none of the options describe, so it is unknown.
 
         In On mode the pump runs at the manual speed, and the controller reports the speed it is
-        running (0x00CA) straight after every write and mode change. The stored setting (0x0324 sub 3)
-        does not always follow: it stayed Low for minutes while the pump ran on High. So while the
-        pump is running in On, show the live speed. In Auto or Off nothing is running at the manual
-        speed, so show the stored setting, which is the best the controller gives us.
+        running (0x00CA) straight after every write and mode change. The recorded speed (the last one
+        written through the client) does not always follow: it stayed Low for minutes while the pump
+        ran on High. So while the pump is running in On, show the live speed, and otherwise the
+        recorded speed, which is the best we have.
         """
         data = self.coordinator.data
         if data is None:
             return None
-        if data.mode == "On" and data.pump_is_operating and data.current_operating_speed in self._attr_options:
+        if data.mode == "Off":
+            return "Off"
+        if data.mode != "On":
+            return None
+        if data.pump_is_operating and data.current_operating_speed in self._SPEEDS:
             return data.current_operating_speed
-        if data.pump_speed in self._attr_options:
+        if data.pump_speed in self._SPEEDS:
             return data.pump_speed
         return None
 
     async def async_select_option(self, option: str) -> None:
-        """Set the selected manual pump speed."""
+        """Turn the system off, or set the manual pump speed."""
         if option not in self._attr_options:
             raise ValueError(f"Invalid option: {option}")
         async with self.coordinator.async_session() as client:
-            if option == "Low":
+            if option == "Off":
+                await client.set_mode_off()
+            elif option == "Low":
                 await client.set_pump_speed_low()
             elif option == "Medium":
                 await client.set_pump_speed_medium()

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The Manual Pump Speed select has an `Off` option.** The touchscreen shows no pump speed while the system is off, so the select now reads `Off` then, instead of the stored speed, and choosing `Off` turns the system off, as System Mode's `Off` does. Choosing `Low`, `Medium` or `High` still puts the system in On at that speed. In Auto the pump runs at whatever AI mode or the timer picks, which none of the options describe, so the select reads unknown (it stays available, so a choice can still be made). It used to show the stored speed in both. An automation that reads this select's state to learn the stored speed while the system is off or in Auto will now see `Off` or `unknown`.
 - Setting the light mode, and a light colour, now re-reads the light's state from the controller afterwards, so the Pool Light and Light Mode show the result instead of the value that was asked for.
 - The README warning now says this is a cut-down fork without Halo Hub or Halo Xpand support, and points to the original integration. The copy of the warning repeated at the bottom of the README is removed, and so is the "Operational Warnings" caution about dosing controls, which no longer exist. A new README section, "Equipment attached to the Halo Chlor", explains that the valve, heater, solar and relay readings come from whatever is attached to the controller, which on the author's unit is a Viron Connect 10 that the Halo reads some values from, such as valve positions.
 

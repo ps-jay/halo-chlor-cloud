@@ -56,7 +56,7 @@ If you want any of those, use [the original](https://github.com/robmarkoski/pych
 | On-demand connection and Stay Connected switch | Implemented, not verified on hardware | Connects only to send a command or refresh state, then releases the chlorinator. Whether frequent client-initiated disconnects affect the cloud relay is not established. See [On-demand connection](#on-demand-connection). |
 | Read-only telemetry | Best covered area | Core state, chemistry, pump, heater, timer readback, lights, and diagnostics are parsed. |
 | System mode write | Implemented, experimental | `Auto -> On -> Auto` has been live tested. Treat `Off` carefully. Known revert/reliability issues are still being investigated. |
-| Pump speed write | Implemented, experimental | Manual `Low` / `Medium` / `High` writes exist. They force manual/on behavior and can still revert unexpectedly. |
+| Pump speed write | Implemented, experimental | Manual `Low` / `Medium` / `High` writes exist. They force manual/on behavior and can still revert unexpectedly. The select also has `Off`, which turns the system off like System Mode's `Off`. |
 | Light writes | Implemented, hardware dependent | Light mode, plus colour and effect through the light services. Only useful if your controller has a light. |
 | Light colour / effect | Implemented, hardware dependent | `set_light_colour` / `synchronise_light_colour` services drive per-zone colour/effect, mapped per light model. Only applies to colour-capable light models. |
 | Custom equipment names | Implemented | Built-in valve labels resolve to user-configured custom names where the controller emits them. Falls back to enum labels gracefully. |

@@ -19,11 +19,14 @@ SELECT = "select.halo_1234567_manual_pump_speed"
 DIAGNOSTIC = "sensor.halo_1234567_manual_pump_speed_diagnostic"
 
 
-def _first_data_arrives(hass):
+def _first_data_arrives(hass, **fields):
     """Entities wait for the controller's first data, which needs a session, before they are available."""
     coordinator = next(iter(hass.data[DOMAIN].values()))
-    coordinator.client.data.last_update = datetime.datetime.now(datetime.UTC)
-    coordinator.async_set_updated_data(coordinator.client.data)
+    data = coordinator.client.data
+    data.last_update = datetime.datetime.now(datetime.UTC)
+    for name, value in fields.items():
+        setattr(data, name, value)
+    coordinator.async_set_updated_data(data)
 
 
 @pytest.mark.parametrize("speed", ["Low", "Medium", "High"])
@@ -32,7 +35,8 @@ async def test_the_last_written_speed_is_restored(hass, setup_integration, speed
     await setup_integration(ON_DEMAND)
     assert hass.states.get(DIAGNOSTIC).state == speed
 
-    _first_data_arrives(hass)
+    # The select shows a speed once the controller reports the system On, with no live speed yet.
+    _first_data_arrives(hass, mode="On", pump_is_operating=False)
     await hass.async_block_till_done()
 
     assert hass.states.get(SELECT).state == speed

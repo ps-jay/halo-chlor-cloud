@@ -103,12 +103,20 @@ def _restore_str(state: str) -> str:
     return state
 
 
+def _restore_pump_speed(state: str) -> str:
+    """Accept only a manual speed, so a stray state cannot become one."""
+    if state not in {"Low", "Medium", "High"}:
+        raise ValueError(state)
+    return state
+
+
 def _restore_timer_summary(state: str) -> None:
     """Placeholder restore converter for attrs-backed timer-summary restore."""
     return None
 
 
 _RESTORE_ASSIGNMENTS: dict[str, tuple[tuple[str, Callable[[str], object]], ...]] = {
+    "pump_speed": (("pump_speed", _restore_pump_speed),),
     "ph_measurement": (("ph_measurement", _restore_float),),
     "orp_measurement": (("orp_mv", _restore_int),),
     "water_temperature": (("water_temperature_c", _restore_float),),
@@ -520,6 +528,9 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.ENUM,
         options=["Low", "Medium", "High"],
         entity_category=EntityCategory.DIAGNOSTIC,
+        # The controller does not report this speed after a restart, so the last one written is
+        # restored. Without it the Manual Pump Speed select has nothing to show until one is written.
+        restore_on_startup=True,
         value_fn=lambda data: data.pump_speed,
     ),
     HaloSensorEntityDescription(

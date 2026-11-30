@@ -182,8 +182,16 @@ class HaloPumpSpeedSelect(HaloCloudEntity, SelectEntity):
 
     @property
     def available(self) -> bool:
-        """Only allow control while the cloud session is actively connected."""
-        return super().available and self.coordinator.controls_available and self.current_option is not None
+        """Only allow control while a command can be sent.
+
+        Whether the speed is known is a question for the state, not for availability. The one
+        reliable way the client learns the manual speed is a speed written through it (the
+        controller's own reports of it, 0x0324, did not follow writes in testing), so after a
+        restart it is unknown until one is written, and with no timer profile running the live
+        speed is unknown too. The select then reads "unknown" and still takes a choice, which is
+        when someone most wants to set a speed.
+        """
+        return super().available and self.coordinator.controls_available
 
     def __init__(self, coordinator: HaloCloudCoordinator) -> None:
         """Initialise the pump-speed selector."""

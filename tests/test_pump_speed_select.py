@@ -93,18 +93,60 @@ async def test_it_is_available_in_on_mode_before_the_stored_setting_is_known(has
     await setup_integration(ON_DEMAND)
     _report(hass, mode="Auto", pump_speed=None, current_operating_speed=None)
     await hass.async_block_till_done()
-    assert hass.states.get(SELECT).state == "unavailable"
+    assert hass.states.get(SELECT).state == "unknown"
 
     _report(hass, mode="On", pump_is_operating=True, pump_speed=None, current_operating_speed="High")
     await hass.async_block_till_done()
     assert hass.states.get(SELECT).state == "High"
 
 
-async def test_it_is_unavailable_when_nothing_is_known(hass, setup_integration):
+async def test_it_stays_available_when_nothing_is_known(hass, setup_integration):
+    """Seen on a real unit after a restart: the stored setting had not been reported, and the timer profile ended
+    (slot 3 to 0) while the mode was On and the pump was running. Nothing gave a speed, and the select was
+    unavailable for an hour, until the next timer profile started."""
     await setup_integration(ON_DEMAND)
+    # The stored setting is unknown, so the speed comes from the timer profile.
+    _report(
+        hass,
+        mode="On",
+        pump_is_operating=True,
+        pump_speed=None,
+        timer_profile_index=3,
+        timer_pump_speed="Medium",
+        current_operating_speed="Medium",
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(SELECT).state == "Medium"
+
+    _report(hass, timer_profile_index=0, timer_pump_speed=None, current_operating_speed=None)
+    await hass.async_block_till_done()
+    assert hass.states.get(SELECT).state == "unknown"
+
+
+async def test_choosing_a_speed_works_while_the_speed_is_unknown(hass, setup_integration):
+    entry = await setup_integration(ON_DEMAND)
     _report(hass, mode="On", pump_is_operating=True, pump_speed=None, current_operating_speed=None)
     await hass.async_block_till_done()
+    client = hass.data[DOMAIN][entry.entry_id].client
 
+    await hass.services.async_call("select", "select_option", {"entity_id": SELECT, "option": "High"}, blocking=True)
+
+    assert [name for name, _, _ in client.sent] == ["set_pump_speed_high"]
+
+
+async def test_it_is_unavailable_when_no_command_can_be_sent(hass, setup_integration):
+    """What decides availability is whether a command can go out, not whether the speed is known."""
+    await setup_integration({})
+    _report(hass, mode="On", pump_is_operating=True, pump_speed="Low", current_operating_speed="Low")
+    coordinator = _coordinator(hass)
+    coordinator.client.data.connected = True
+    coordinator.async_set_updated_data(coordinator.client.data)
+    await hass.async_block_till_done()
+    assert hass.states.get(SELECT).state == "Low"
+
+    coordinator.client.data.connected = False
+    coordinator.async_set_updated_data(coordinator.client.data)
+    await hass.async_block_till_done()
     assert hass.states.get(SELECT).state == "unavailable"
 
 

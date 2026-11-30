@@ -795,8 +795,11 @@ def parse_data_payload(raw: bytes) -> dict[str, Any]:
         # Confirmed by 2026-05-12 Halo capture scans: byte 0 is the live
         # timer pump speed code for the currently active timer/profile
         # (0=Low, 1=Medium, 2=High). It retains last value while off/standby,
-        # so consumers should only treat it as operating speed when a timer
-        # profile or priming state is active.
+        # and read High for a moment as the system was switched Off, so
+        # consumers should only treat it as operating speed while the pump is
+        # running. In On mode it is the speed the pump runs at with or without
+        # a timer profile: it matched the plug's power draw on a real unit
+        # (Low about 160 W, Medium about 410 W, High about 1000 W).
         result["type"] = "timer_pump_speed"
         if data:
             code = data[0]

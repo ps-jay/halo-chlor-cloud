@@ -1050,7 +1050,7 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         name="Zone 1 Active Source",
         icon="mdi:source-branch",
         device_class=SensorDeviceClass.ENUM,
-        options=["manual_on", "manual_off", "timer", "off"],
+        options=["manual_on", "manual_off", "timer", "on", "off"],
         value_fn=lambda data: data.light_zone1_active_source,
     ),
     HaloSensorEntityDescription(
@@ -1058,7 +1058,7 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         name="Zone 2 Active Source",
         icon="mdi:source-branch",
         device_class=SensorDeviceClass.ENUM,
-        options=["manual_on", "manual_off", "timer", "off"],
+        options=["manual_on", "manual_off", "timer", "on", "off"],
         value_fn=lambda data: data.light_zone2_active_source,
     ),
     HaloSensorEntityDescription(
@@ -1066,7 +1066,7 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         name="Zone 3 Active Source",
         icon="mdi:source-branch",
         device_class=SensorDeviceClass.ENUM,
-        options=["manual_on", "manual_off", "timer", "off"],
+        options=["manual_on", "manual_off", "timer", "on", "off"],
         value_fn=lambda data: data.light_zone3_active_source,
     ),
     HaloSensorEntityDescription(
@@ -1074,7 +1074,7 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
         name="Zone 4 Active Source",
         icon="mdi:source-branch",
         device_class=SensorDeviceClass.ENUM,
-        options=["manual_on", "manual_off", "timer", "off"],
+        options=["manual_on", "manual_off", "timer", "on", "off"],
         value_fn=lambda data: data.light_zone4_active_source,
     ),
     # Salt / Error raw code

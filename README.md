@@ -23,7 +23,7 @@
 
 Halo Chlor Cloud is an unofficial Home Assistant custom integration for AstralPool Halo chlorinators. It is cloud-first: normal operation uses the vendor cloud WebSocket at `iot.connectmypool.com.au`. On firmware `2.7` and newer, which this fork requires, you enter the controller's cloud credentials, because BLE onboarding cannot complete on that firmware and this fork does not include it. By default one cloud session is held open permanently; an optional on-demand mode connects only when needed so the vendor app is not locked out.
 
-The integration exposes 136 Home Assistant entities (75 sensors, 45 binary sensors, 6 selects, 2 numbers, 6 buttons, 1 switch, 1 light), and two `astralpool_halo_cloud.*` service calls.
+The integration exposes 138 Home Assistant entities (77 sensors, 45 binary sensors, 6 selects, 2 numbers, 6 buttons, 1 switch, 1 light), and two `astralpool_halo_cloud.*` service calls.
 
 > [!NOTE]
 > All entities are enabled by default. Disable any you do not want from the device page.
@@ -105,6 +105,7 @@ These are the entities users actively interact with. Cloud-backed writes need a 
 | Purpose | Entity keys |
 | --- | --- |
 | Core state | `mode`, `current_operating_speed`, `pump_speed`, `last_update`, `connected` |
+| Cloud session | `cloud_connection_state`, `cloud_last_session_duration` (diagnostic sensors; available while disconnected) |
 | Messages | `info_message`, `error_message`, `timer_info` |
 | Chemistry | `ph_measurement`, `orp_measurement`, `chlorine_status`, `ph_status`, `ph_setpoint`, `orp_setpoint`, `acid_setpoint`, `pool_chlorine_setpoint`, `spa_chlorine_setpoint` |
 | Temperature | `water_temperature`, `water_temperature_precise`, `heater_water_temperature` |

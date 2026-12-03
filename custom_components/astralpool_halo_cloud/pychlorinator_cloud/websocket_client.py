@@ -44,6 +44,9 @@ from .signalling import map_signalling_failure
 
 LOGGER = logging.getLogger(__name__)
 
+# Session-ending events that are expected behaviour of the cloud relay, not faults.
+_ROUTINE_SESSION_END_REASONS = frozenset({"server_disconnect"})
+
 
 def _ws_json_dumps(obj: Any) -> str:
     """Compact JSON for WebSocket frames to match vendor app byte-for-byte."""
@@ -1410,7 +1413,13 @@ class HaloWebSocketClient:
 
     async def _handle_fatal_session(self, reason: str) -> None:
         """Cleanly terminate a session that cannot continue."""
-        LOGGER.warning("Fatal session event (%s), closing WebSocket session", reason)
+        # The relay ends sessions on its own schedule, so a server disconnect is routine
+        # (the coordinator warns when they repeat). Any other reason is worth a warning.
+        LOGGER.log(
+            logging.INFO if reason in _ROUTINE_SESSION_END_REASONS else logging.WARNING,
+            "Fatal session event (%s), closing WebSocket session",
+            reason,
+        )
 
         if self._connected_at is not None:
             self.last_session_duration_seconds = (datetime.datetime.now(tz=datetime.UTC) - self._connected_at).total_seconds()

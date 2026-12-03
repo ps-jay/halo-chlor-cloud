@@ -23,6 +23,8 @@ EXPECTED = {
     "mode_select": "select.halo_1234567_system_mode",
     "pool_spa_select": "select.halo_1234567_pool_spa",
     "connected": "binary_sensor.halo_1234567_cloud_connected",
+    "cloud_connection_state": "sensor.halo_1234567_cloud_connection_state",
+    "cloud_last_session_duration": "sensor.halo_1234567_cloud_last_session_duration",
     "pause_cloud_connection": "button.halo_1234567_pause_cloud_connection",
     "stay_connected_switch": "switch.halo_1234567_stay_connected",
     "light_colour_select": "select.halo_1234567_light_colour",

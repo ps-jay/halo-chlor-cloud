@@ -28,7 +28,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.typing import StateType
 
 from .const import DOMAIN
-from .coordinator import HaloCloudCoordinator
+from .coordinator import ConnectionState, HaloCloudCoordinator
 from .entity import HaloCloudEntity
 from .pychlorinator_cloud.error_codes import ERROR_MESSAGE_OPTIONS, error_info_attributes
 from .pychlorinator_cloud.websocket_client import ChlorinatorLiveData
@@ -1162,6 +1162,41 @@ SENSOR_DESCRIPTIONS: tuple[HaloSensorEntityDescription, ...] = (
 )
 
 
+@dataclass(frozen=True, kw_only=True)
+class HaloConnectionSensorEntityDescription(SensorEntityDescription):
+    """Describes a sensor about the cloud session itself, read from the coordinator."""
+
+    value_fn: Callable[[HaloCloudCoordinator], StateType]
+
+
+# These describe the connection rather than the chlorinator, so they read the coordinator and
+# stay available while the cloud is disconnected, which is when they matter. The relay ends
+# sessions on its own schedule; these make that visible in the history instead of the log.
+CONNECTION_SENSOR_DESCRIPTIONS: tuple[HaloConnectionSensorEntityDescription, ...] = (
+    HaloConnectionSensorEntityDescription(
+        key="cloud_connection_state",
+        name="Cloud Connection State",
+        icon="mdi:cloud-sync-outline",
+        device_class=SensorDeviceClass.ENUM,
+        options=[state.value for state in ConnectionState],
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda coordinator: coordinator.connection_state_label,
+    ),
+    HaloConnectionSensorEntityDescription(
+        key="cloud_last_session_duration",
+        name="Cloud Last Session Duration",
+        icon="mdi:timer-outline",
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        suggested_unit_of_measurement=UnitOfTime.MINUTES,
+        suggested_display_precision=1,
+        device_class=SensorDeviceClass.DURATION,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda coordinator: coordinator.client.last_session_duration_seconds,
+    ),
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -1177,6 +1212,23 @@ async def async_setup_entry(
         )
         for description in SENSOR_DESCRIPTIONS
     )
+    async_add_entities(HaloCloudConnectionSensor(coordinator, description) for description in CONNECTION_SENSOR_DESCRIPTIONS)
+
+
+class HaloCloudConnectionSensor(HaloCloudEntity, SensorEntity):
+    """A diagnostic sensor about the cloud session, available whether or not it is connected."""
+
+    entity_description: HaloConnectionSensorEntityDescription
+
+    @property
+    def available(self) -> bool:
+        """Report the connection even before the first live payload arrives."""
+        return True
+
+    @property
+    def native_value(self) -> StateType:
+        """Return the sensor value."""
+        return self.entity_description.value_fn(self.coordinator)
 
 
 class HaloCloudSensor(HaloCloudEntity, SensorEntity):

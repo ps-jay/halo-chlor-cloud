@@ -158,6 +158,9 @@ def _derive_active_source(
       - timer        : mode=Auto and a timer slot is currently driving output
       - manual_on    : mode=On and light is illuminated
       - manual_off   : mode=On but light isn't actually illuminated (fault/transition)
+      - on           : output is lit but mode is Off (or not a known mode). Seen for
+                       about a second when the mode is set to Off, before the output
+                       follows.
     """
     if manual_mode == "On":
         return "manual_on" if zone_on else "manual_off"

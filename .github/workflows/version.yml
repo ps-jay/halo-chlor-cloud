@@ -34,7 +34,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '3.15'
 
       # RENOVATE_TOKEN rather than GITHUB_TOKEN: a push made with the workflow
       # token does not start other workflows, so Validate would never run on the

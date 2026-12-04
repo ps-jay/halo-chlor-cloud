@@ -74,7 +74,7 @@ jobs:
       contents: write
     steps:
       - name: Tag and release
-        uses: softprops/action-gh-release@v3.0.4
+        uses: softprops/action-gh-release@v3.0.5
         with:
           tag_name: ${{ needs.check.outputs.version }}
           name: ${{ needs.check.outputs.version }}

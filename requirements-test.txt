@@ -4,6 +4,14 @@
 pytest-homeassistant==2026.11.0
 pytest==9.0.3
 
+# Home Assistant pins these exactly in package_constraints.txt, but the test package
+# only asks for a range, so pip would take the newest. habluetooth 10 removed
+# `recover_adapter`, which pytest-homeassistant still patches in every test.
+# Keep equal to Home Assistant's own pins for the version above.
+habluetooth==7.1.2
+bleak==3.0.2
+bluetooth-auto-recovery==1.6.4
+
 # Integration requirements are installed by Home Assistant at runtime, never by the
 # test package, so list them here. This is the floor declared in manifest.json.
 websockets==15.0.1

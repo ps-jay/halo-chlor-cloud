@@ -26,6 +26,13 @@
       "matchPackageNames": ["pytest-homeassistant", "homeassistant"],
       "groupName": "home-assistant test stack"
     },
+    // The Bluetooth stack is pinned to what the Home Assistant version in the test
+    // files pins, so it moves by hand with that version. Newest releases can break
+    // pytest-homeassistant (habluetooth 10 removed `recover_adapter`).
+    {
+      "matchPackageNames": ["habluetooth", "bleak", "bluetooth-auto-recovery"],
+      "enabled": false
+    },
     // Last, so it wins: requirements-test.txt is the minimum-version test leg. It must
     // equal "homeassistant" in hacs.json, so it only changes when that does, by hand.
     {
